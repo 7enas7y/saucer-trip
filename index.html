@@ -472,21 +472,24 @@ function nextWave(){
   $('announce').textContent='Wave '+n;
 }
 const eSpeed=()=>(170+G.wave*8)*U;
+const hpMul=n=>1+(n-1)*.22+.012*(n-1)*(n-1);
+const hpFor=base=>Math.ceil(base*hpMul(G.wave||1));
 
 // ---------- spawning ----------
 function spawn(ev){
-  const n=G.wave;
+  const n=G.wave,before=G.ufos.length;
   if(ev.type==='formation'){
     const sp=Math.min(46*U,(W-60)/ev.cols),form={x:W/2,y:90*U,dir:1,spd:(28+n*5)*U,sp};
     G.form=form;
     for(let r=0;r<ev.rows;r++)for(let c=0;c<ev.cols;c++)
-      G.ufos.push({type:'grunt',gx:(c-(ev.cols-1)/2)*sp,gy:r*34*U,x:W/2,y:-40,hp:1+Math.floor(n/4)+(r===0&&n>2?1:0),hue:(r*50+c*12)%360,r:15*U,score:50,t:Math.random()*9,fire:2+Math.random()*4,fl:0});
+      G.ufos.push({type:'grunt',gx:(c-(ev.cols-1)/2)*sp,gy:r*34*U,x:W/2,y:-40,hp:hpFor(r===0&&n>2?2:1),hue:(r*50+c*12)%360,r:15*U,score:50,t:Math.random()*9,fire:2+Math.random()*4,fl:0});
   }else if(ev.type==='scout'){
     const x0=60*U+Math.random()*(W-120*U);
-    G.ufos.push({type:'scout',x0,x:x0,y:-30,vy:(70+n*6)*U,amp:(40+Math.random()*80)*U,f:1+Math.random()*1.5,hp:1+Math.floor(n/6),hue:Math.random()*360,r:14*U,score:100,t:0,fire:1.5+Math.random()*3,fl:0});
+    G.ufos.push({type:'scout',x0,x:x0,y:-30,vy:(70+n*6)*U,amp:(40+Math.random()*80)*U,f:1+Math.random()*1.5,hp:hpFor(1),hue:Math.random()*360,r:14*U,score:100,t:0,fire:1.5+Math.random()*3,fl:0});
   }else if(ev.type==='diver'){
-    G.ufos.push({type:'diver',x:40*U+Math.random()*(W-80*U),y:-30,ty:(80+Math.random()*120)*U,hp:2+Math.floor(n/5),hue:Math.random()*360,r:13*U,score:150,t:0,state:0,vx:0,vy:0,fl:0});
+    G.ufos.push({type:'diver',x:40*U+Math.random()*(W-80*U),y:-30,ty:(80+Math.random()*120)*U,hp:hpFor(2),hue:Math.random()*360,r:13*U,score:150,t:0,state:0,vx:0,vy:0,fl:0});
   }else if(ev.type==='boss')spawnBoss();
+  for(let i=before;i<G.ufos.length;i++)if(!G.ufos[i].max)G.ufos[i].max=G.ufos[i].hp;
 }
 
 // ---------- bosses ----------
@@ -499,7 +502,7 @@ const BOSSES={
 const ORDER=['mother','eye','hive','queen'];
 function spawnBoss(){
   const idx=Math.max(1,Math.round(G.wave/5)),kind=ORDER[(idx-1)%4],B=BOSSES[kind];
-  const hp=Math.round(B.hp*(1+(idx-1)*.45));
+  const hp=Math.round(B.hp*hpMul(G.wave)*.8);
   const u={type:'boss',kind,idx,name:B.name,x:W/2,y:-140*U,hp,max:hp,r:B.r*U,hue:B.hue,score:5000*idx,t:0,
     dm:1+(idx-1)*.18,sm:1+(idx-1)*.06,c1:2.5,c2:1.5,c3:4,ang:0,rot:0,fl:0,
     look:Math.PI/2,lock:false,lid:0,blink:0,blinkT:3,vis:1,tp:6,tpState:0,shield:false,orb:100*U,regrew:false,pods:0};
@@ -511,7 +514,7 @@ function spawnBoss(){
 }
 function spawnPods(core,n){
   core.podN=n;
-  for(let i=0;i<n;i++)G.ufos.push({type:'pod',parent:core,i,n,x:core.x,y:core.y,hp:4+core.idx,r:13*U,hue:(40+i*25)%360,score:200,t:0,c:2+Math.random()*3,fl:0});
+  for(let i=0;i<n;i++)G.ufos.push({type:'pod',parent:core,i,n,x:core.x,y:core.y,max:hpFor(4),hp:hpFor(4),r:13*U,hue:(40+i*25)%360,score:200,t:0,c:2+Math.random()*3,fl:0});
 }
 function shielded(u){return u.type==='boss'&&((u.kind==='hive'&&u.shield)||(u.kind==='eye'&&u.lid>.6)||(u.kind==='queen'&&u.vis<.5))}
 function hitTest(u,x,y,ex){
@@ -1001,6 +1004,7 @@ function draw(dt){
     const px=u.r/5.4;
     if(u.type==='diver'){const rot=u.state?Math.atan2(u.vy,u.vx)+Math.PI/2:Math.PI;drawSpr('diver',u.x,u.y,px,u.hue,fr,u.fl>0,rot)}
     else drawSpr(u.type,u.x,u.y,u.type==='pod'?u.r/3.8:px,u.hue,fr+(u.t|0),u.fl>0);
+    if(u.max>1&&u.hp<u.max){const w=u.r*1.8,y=u.y-u.r-7*U;g.fillStyle='rgba(7,2,15,.75)';g.fillRect(u.x-w/2-1,y-1,w+2,4*U+2);g.fillStyle='hsl('+Math.max(0,120*u.hp/u.max)+',100%,55%)';g.fillRect(u.x-w/2,y,w*Math.max(0,u.hp/u.max),4*U)}
     g.globalCompositeOperation='lighter';
   }
   for(const b of G.bullets){
