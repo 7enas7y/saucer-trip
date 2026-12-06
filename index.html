@@ -93,9 +93,12 @@ body.idle .hud,body.idle #blastBtn,body.idle #wpn{visibility:hidden}
 .screen .big{font-size:clamp(22px,7vw,40px);color:var(--sun);line-height:1.2}
 .go{border:3px solid var(--sun);background:var(--hot);color:#fff;padding:16px 26px;cursor:pointer;font-size:clamp(11px,3vw,14px);box-shadow:0 0 0 4px var(--void),0 0 24px var(--hot)}
 .go:hover{background:#ff5ae0}
-.keys{display:grid;grid-template-columns:auto auto;gap:8px 16px;text-align:left;font-size:clamp(8px,2.3vw,11px);color:var(--ink);max-width:520px}
+.keys{display:grid;grid-template-columns:auto auto;gap:10px 16px;line-height:1.7;text-align:left;font-size:clamp(8px,2.3vw,11px);color:var(--ink);max-width:520px}
 .keys span:nth-child(odd){color:var(--sun)}
 .alt{border:2px solid var(--dim);background:transparent;padding:10px 16px;cursor:pointer;font-size:10px}
+.touchhelp{display:none}
+@media (pointer:coarse){.keys{display:none}.touchhelp{display:block}}
+.screen{overflow-y:auto}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 </style>
 <section class="screen" id="titleScr">
@@ -110,6 +113,7 @@ body.idle .hud,body.idle #blastBtn,body.idle #wpn{visibility:hidden}
     <span>Music</span><span>M</span>
     <span>Showing off</span><span>Kill fast, hit x8 or drop a boss to make the announcer lose it</span>
   </div>
+  <p class="touchhelp">Drag anywhere to fly. Firing is automatic. Grab SPRD, LASR, HOME and WAVE to switch guns and PWR to level up. Tap BLAST to clear the screen.</p>
   <button type="button" class="go" id="startBtn">Start</button>
   <div class="row"><button type="button" class="alt" id="musicBtn" aria-pressed="true">Music on</button><button type="button" class="alt" id="soundBtn" aria-pressed="true">Sound on</button></div>
 </section>
