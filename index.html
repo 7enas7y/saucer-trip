@@ -45,6 +45,7 @@ body.idle .hud,body.idle #blastBtn,body.idle #wpn{visibility:hidden}
 <style>
 .hud{position:fixed;left:0;right:0;top:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px;padding:calc(12px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));pointer-events:none;font-size:clamp(9px,2.6vw,13px);line-height:1.7;text-shadow:0 0 8px rgba(255,43,214,.7)}
 .hud .r{text-align:right}
+#hi.rec{color:var(--sun);text-shadow:0 0 10px var(--sun)}
 #score{font-size:clamp(14px,4vw,20px);color:var(--sun);font-variant-numeric:tabular-nums}
 #mult{font-family:var(--display);font-size:clamp(28px,9vw,46px);line-height:1;color:var(--cyan);text-shadow:0 0 14px var(--cyan);opacity:.25;transition:opacity .2s}
 #mult.on{opacity:1}
@@ -1443,10 +1444,14 @@ let hudKey='';
 function hud(){
   if(!G.ufos)return;
   const bosses=G.ufos.filter(u=>u.type==='boss'),boss=bosses[0],bossHp=bosses.reduce((a,b)=>a+Math.max(0,b.hp),0);
-  const key=[G.score,G.hi,G.wave,G.lives,G.mult,G.blast,boss?Math.ceil(bossHp)+'|'+boss.shield+'|'+boss.pods:-1,G.p.wpn,G.p.lv,G.p.dmg,G.mode].join();
+  const key=[G.score,G.hi,G.wave,G.lives,G.mult,G.blast,boss?Math.ceil(bossHp)+'|'+boss.shield+'|'+boss.pods:-1,G.p.wpn,G.p.lv,G.p.dmg,G.mode,REC?REC.tag+REC.score:''].join();
   if(key===hudKey)return;hudKey=key;
   $('score').textContent=G.score.toLocaleString();
-  $('hi').textContent='HI '+G.hi.toLocaleString();
+  const hiEl=$('hi');
+  if(REC&&REC.score>0){
+    if(G.score>REC.score){hiEl.textContent='#1 YOU';hiEl.classList.add('rec');if(!recCalled&&G.mode==='play'){recCalled=true;announce('New record!',true,true)}}
+    else{hiEl.textContent='BEAT '+REC.tag+' '+REC.score.toLocaleString();hiEl.classList.remove('rec')}
+  }else{hiEl.textContent='HI '+G.hi.toLocaleString();hiEl.classList.remove('rec')}
   $('wave').textContent='WAVE '+G.wave;
   $('mult').textContent='x'+G.mult;$('mult').classList.toggle('on',G.mult>1);
   $('lives').innerHTML='<i></i>'.repeat(Math.max(0,Math.min(5,G.lives)));$('lives').setAttribute('aria-label',G.lives+' lives');
@@ -1489,6 +1494,10 @@ async function lbPost(r){
   }catch(e){return false}
 }
 let boardMe=null;
+// the #1 score everyone is chasing, shown top-left during play
+let REC=null,recCalled=false;
+async function refreshRec(){try{const r=await lbTop(),t=r.list[0];REC=t&&t.score>0?{tag:t.tag||'???',score:t.score}:null}catch(e){}hudKey=''}
+setInterval(()=>{if(G.mode==='play')refreshRec()},60000);
 function renderBoard(res){
   const ol=$('boardList');ol.innerHTML='';ol.classList.remove('roll');
   $('boardScope').textContent=res.scope;
@@ -1518,7 +1527,7 @@ $('tagForm').addEventListener('submit',async e=>{
   const r={tag,score:G.score,wave:Math.max(1,G.wave)};boardMe=r;
   const ok=await lbPost(r);
   $('tagMsg').textContent=ok?'Posted. You are on the board.':'Could not reach the leaderboard. Saved on this device.';
-  $('tagForm').hidden=true;showBoard();
+  $('tagForm').hidden=true;showBoard();refreshRec();
 });
 
 // ---------- screens ----------
@@ -1527,7 +1536,7 @@ function show(id){
   for(const s of ['titleScr','pauseScr','overScr','hangarScr'])$(s).hidden=s!==id;
   if(id&&navigator.userActivation&&navigator.userActivation.hasBeenActive){const b=id==='overScr'?(G.score>0?$('tagIn'):$('againBtn')):$(id).querySelector('.go');try{b&&b.focus({preventScroll:true})}catch(e){}}
 }
-function start(){try{window.focus()}catch(e){}wake();try{const w=new SpeechSynthesisUtterance(' ');w.volume=0;speechSynthesis.speak(w)}catch(e){}fresh();show(null);hudKey='';musicStart()}
+function start(){recCalled=false;refreshRec();try{window.focus()}catch(e){}wake();try{const w=new SpeechSynthesisUtterance(' ');w.volume=0;speechSynthesis.speak(w)}catch(e){}fresh();show(null);hudKey='';musicStart()}
 function pause(){if(G.mode!=='play')return;try{speechSynthesis.cancel()}catch(e){}G.mode='pause';show('pauseScr');musicStop()}
 function resume(){if(G.mode!=='pause')return;wake();G.mode='play';show(null);musicStart()}
 function gameOver(){
