@@ -116,7 +116,11 @@ body.idle .hud,body.idle #blastBtn,body.idle #wpn{visibility:hidden}
 .sw label i{width:26px;height:26px;border-radius:50%;display:block}
 .tagform{display:flex;flex-direction:column;align-items:center;gap:8px}
 .tagform label{font-size:10px;color:var(--sun)}
-#tagIn{font:inherit;font-size:16px;width:11ch;text-transform:uppercase;text-align:center;padding:12px 10px;border:2px solid var(--cyan);background:rgba(7,2,15,.8);color:var(--ink);letter-spacing:.1em}
+.tagbox{position:relative;display:inline-block}
+.caret{position:absolute;top:24%;bottom:24%;left:12px;width:3px;background:var(--sun);box-shadow:0 0 8px var(--sun);pointer-events:none;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#tagIn::placeholder{color:rgba(185,166,217,.45);opacity:1}
+#tagIn{font:inherit;font-size:16px;width:12ch;text-transform:uppercase;text-align:left;caret-color:transparent;padding-left:20px!important;padding:12px 10px;border:2px solid var(--cyan);background:rgba(7,2,15,.8);color:var(--ink);letter-spacing:.1em}
 #tagIn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #tagMsg{min-height:1.4em;font-size:9px;color:var(--cyan)}
 #tagForm[hidden]{display:none}
@@ -177,7 +181,7 @@ body.idle .hud,body.idle #blastBtn,body.idle #wpn{visibility:hidden}
   <p id="overLine"></p>
   <form id="tagForm" class="tagform" novalidate>
     <label for="tagIn">Your tag</label>
-    <div class="row"><input id="tagIn" maxlength="12" autocomplete="nickname" autocapitalize="characters" spellcheck="false" placeholder="ACE"><button type="submit" class="go" id="tagBtn">Post score</button></div>
+    <div class="row"><span class="tagbox"><input id="tagIn" maxlength="12" autocomplete="nickname" autocapitalize="characters" spellcheck="false" placeholder="NAME"><i class="caret" id="tagCaret" aria-hidden="true"></i></span><button type="submit" class="go" id="tagBtn">Post score</button></div>
     <p id="tagMsg" role="status"></p>
   </form>
   <div class="board" aria-labelledby="boardHead">
@@ -1516,7 +1520,18 @@ function renderBoard(res){
 }
 async function showBoard(){$('boardScope').textContent='Loading…';renderBoard(await lbTop())}
 $('tagIn').value=store('saucer-tag')||'';
-$('tagIn').addEventListener('input',e=>{const v=cleanTag(e.target.value);if(v!==e.target.value)e.target.value=v});
+$('tagIn').addEventListener('input',e=>{const v=cleanTag(e.target.value);if(v!==e.target.value)e.target.value=v;placeCaret()});
+// blinking arcade cursor that sits where the next letter goes
+const caretCtx=document.createElement('canvas').getContext('2d');
+function placeCaret(){
+  const inp=$('tagIn'),cs=getComputedStyle(inp);
+  caretCtx.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+  const pos=inp.selectionStart==null?inp.value.length:inp.selectionStart,txt=inp.value.slice(0,pos).toUpperCase();
+  const ls=parseFloat(cs.letterSpacing)||0,w=caretCtx.measureText(txt).width+ls*txt.length;
+  $('tagCaret').style.left=(parseFloat(cs.paddingLeft)+parseFloat(cs.borderLeftWidth)+(inp.value?w:-8)-inp.scrollLeft)+'px';
+}
+for(const ev of ['keyup','click','select','focus'])$('tagIn').addEventListener(ev,placeCaret);
+addEventListener('resize',placeCaret);
 $('tagForm').addEventListener('submit',async e=>{
   e.preventDefault();
   if(G.posted)return;
@@ -1544,7 +1559,7 @@ function gameOver(){
   const best=G.score>=G.hi&&G.score>0;
   $('overLine').textContent=best?'New high score. Wave '+G.wave+'.':'You reached wave '+G.wave+'. High score '+G.hi.toLocaleString()+'.';
   boardMe=null;G.posted=false;$('tagForm').hidden=!(G.score>0);$('tagBtn').disabled=false;$('tagMsg').textContent='';
-  show('overScr');hudKey='';hud();showBoard();
+  show('overScr');hudKey='';hud();showBoard();requestAnimationFrame(placeCaret);
 }
 $('startBtn').addEventListener('click',start);
 $('shipBtn').addEventListener('click',openHangar);
