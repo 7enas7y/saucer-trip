@@ -157,6 +157,17 @@ body.idle .hud,body.idle #blastBtn,body.idle #wpn{visibility:hidden}
 .gain{font-size:10px;line-height:1.8;color:var(--sun);margin:0}
 .gain .unl{color:#7df9ff;display:block}
 #slotScr{gap:14px}
+.reel.legend{border-color:#ffcf3f;background:linear-gradient(180deg,rgba(60,40,0,.95),rgba(30,8,50,.92))}
+.reel.legend.stopped{animation:legend 1.2s ease-in-out infinite;box-shadow:0 0 26px #ffcf3f,inset 0 0 18px rgba(0,0,0,.6)}
+.reel.evo{border-color:#7df9ff;background:linear-gradient(180deg,rgba(0,45,60,.95),rgba(30,8,50,.92))}
+.reel.evo.stopped{animation:evo 1.2s ease-in-out infinite;box-shadow:0 0 26px #7df9ff,inset 0 0 18px rgba(0,0,0,.6)}
+.reel i{font-style:normal;font-size:8px;letter-spacing:.12em;padding:2px 6px;border:1px solid currentColor}
+.reel.legend i{color:#ffcf3f}.reel.evo i{color:#7df9ff}
+@keyframes legend{50%{box-shadow:0 0 44px #ffcf3f,inset 0 0 18px rgba(0,0,0,.6)}}
+@keyframes evo{50%{box-shadow:0 0 44px #7df9ff,inset 0 0 18px rgba(0,0,0,.6)}}
+@media (prefers-reduced-motion:reduce){.reel.legend.stopped,.reel.evo.stopped{animation:none}}
+#nearLine{color:var(--sun);font-size:clamp(11px,3vw,14px);margin:0;min-height:1.4em;max-width:min(92vw,460px);line-height:1.5;white-space:normal}
+#retryBtn{font-size:clamp(14px,4vw,18px);padding:16px 40px}
 #slotScr .big{color:var(--sun)}
 .slots{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:560px}
 .reel{width:min(30vw,160px);min-height:190px;border:3px solid var(--dim);background:linear-gradient(180deg,rgba(7,2,15,.95),rgba(30,8,50,.92));color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 6px;box-shadow:inset 0 0 18px rgba(0,0,0,.8)}
@@ -216,6 +227,8 @@ body.idle .hud,body.idle #blastBtn,body.idle #wpn{visibility:hidden}
 <section class="screen" id="overScr" hidden>
   <div class="big">Game over</div>
   <div class="title" id="finalScore" style="font-size:clamp(40px,12vw,90px)">0</div>
+  <p id="nearLine" aria-live="polite"></p>
+  <button type="button" class="go" id="retryBtn">Retry</button>
   <p id="overLine"></p>
   <p class="gain" id="gainLine" aria-live="polite"></p>
   <div class="row"><button type="button" class="go" id="shareBtn">Share score</button></div>
@@ -1080,7 +1093,7 @@ function updateBoss(u,dt,alive,es){
 
 // ---------- weapons ----------
 const WPN={blaster:{name:'BLASTER',hue:50},spread:{name:'SPREAD',hue:30},laser:{name:'LASER',hue:190},homing:{name:'HOMING',hue:330},wave:{name:'WAVE',hue:270}};
-function shot(x,y,a,spd,o){const b=Object.assign({x,y,vx:Math.sin(a)*spd*U,vy:-Math.cos(a)*spd*U,r:4*U,own:1,dmg:1,kind:'bolt',hue:(G.time*240)%360,life:4},o||{});b.dmg*=(G.p.dmg||1)*((G.mods&&G.mods.dmg)||1);G.bullets.push(b)}
+function shot(x,y,a,spd,o){const b=Object.assign({x,y,vx:Math.sin(a)*spd*U,vy:-Math.cos(a)*spd*U,r:4*U,own:1,dmg:1,kind:'bolt',hue:(G.time*240)%360,life:4},o||{});b.dmg*=(G.p.dmg||1)*((G.mods&&G.mods.dmg)||1)*(G.p.evo&&G.p.evo===G.p.wpn?1.5:1);G.bullets.push(b)}
 function fire(p){
   const L=p.lv,y=p.y-16*U;
   switch(p.wpn){
@@ -1090,8 +1103,22 @@ function fire(p){
     case 'homing':{p.cd=L>=5?.28:.36;const n=Math.min(4,L);for(let k=0;k<n;k++)shot(p.x+(k-(n-1)/2)*10*U,y,(k-(n-1)/2)*.55,360,{kind:'missile',dmg:2,turn:5+L,hue:330,life:2.6});break}
     case 'wave':{p.cd=.25-L*.02;const n=L>=3?2:1;for(let k=0;k<n;k++)shot(p.x,y,0,560,{kind:'wave',pierce:true,hit:[],r:(6+L*1.6)*U,ph:k*Math.PI,amp:(18+L*7)*U,x0:p.x,t:0,hue:270});break}
   }
+  if(p.evo&&p.evo===p.wpn)evoFire(p,L,y);
   snd.pew();
 }
+// Evolved guns: extra shots on top of the max-level pattern, all gold-hot and 50% stronger
+function evoFire(p,L,y){
+  const o={evo:1};
+  switch(p.wpn){
+    case 'blaster':for(const a of [-.22,-.11,.11,.22])shot(p.x,y,a,780,{r:6*U,pierce:true,hit:[],hue:48,evo:1});break;
+    case 'spread':for(let k=0;k<8;k++)shot(p.x,y,(k-3.5)*.1+.05,700,{hue:40+k*4,pierce:true,hit:[],evo:1});break;
+    case 'laser':for(const x of [-20,20])shot(p.x+x*U,y,0,1400,{kind:'laser',pierce:true,hit:[],w:9*U,hue:55,evo:1});break;
+    case 'homing':for(let k=0;k<4;k++)shot(p.x+(k-1.5)*16*U,y,(k-1.5)*.9,420,{kind:'missile',dmg:2,turn:9,hue:45,life:2.8,evo:1});break;
+    case 'wave':shot(p.x,y,0,600,{kind:'wave',pierce:true,hit:[],r:16*U,ph:Math.PI/2,amp:60*U,x0:p.x,t:0,hue:50,evo:1});break;
+  }
+}
+const EVO={blaster:['Star Cannon','pwr','Power Up'],spread:['Hailstorm','shield','Shield'],laser:['Death Ray','pwr','Power Up'],homing:['Swarm Missiles','blast','an ability charge'],wave:['Tsunami','life','1UP']};
+function evoReady(){const p=G.p,e=EVO[p.wpn];return e&&p.lv>=5&&p.evo!==p.wpn&&(G.got[e[1]]||0)>=1}
 const dronePos=(p,side)=>({x:p.x+side*34*U,y:p.y+8*U+Math.sin(G.time*5+side)*4*U});
 
 // ---------- helpers ----------
@@ -1188,9 +1215,11 @@ const WNAME={blaster:'Blaster!',spread:'Spread shot!',laser:'Laser!',homing:'Hom
 function boost(p){p.boosts++;p.dmg=Math.min(4,1+.1*p.boosts+.02*p.boosts*p.boosts)}
 // ---------- slot machine: beat a boss or hit a score goal, then pick 1 of 3 ----------
 const SLOT_NAME={blaster:'Blaster',spread:'Spread Shot',laser:'Laser',homing:'Homing Missiles',wave:'Wave Cannon',pwr:'Power Up',shield:'Shield',life:'1UP'};
-function slotName(k){return k==='blast'?ABIL[META.abil].name:SLOT_NAME[k]}
+function slotName(k){return k==='evo'?EVO[G.p.wpn][0]:k==='blast'?ABIL[META.abil].name:SLOT_NAME[k]}
 function slotInfo(k){
   const p=G.p,n=(G.got[k]||0)+1;
+  if(k==='evo')return 'Evolves your '+WPN[p.wpn].name.toLowerCase()+': more shots, 50% more damage';
+  if(WPN[k]&&k===p.wpn&&p.lv>=5&&EVO[k]&&p.evo!==k)return 'Max level. Evolves with '+EVO[k][2];
   if(k==='pwr')return p.lv<5?'Weapon level '+p.lv+' to '+(p.lv+1):'Overcharge: more damage';
   if(WPN[k])return k===p.wpn?(p.lv<5?'Same gun: level '+p.lv+' to '+(p.lv+1):'Same gun: overcharge'):'Switch guns, keep level '+p.lv;
   if(k==='shield')return 'Shield '+p.shield+' to '+Math.min(5,p.shield+1+(n>=3?1:0))+(n>1?' (Lv '+n+')':'');
@@ -1204,8 +1233,9 @@ function slotPool(){
   return pool.filter(k=>!(k==='shield'&&p.shield>=5));
 }
 function slotPick3(){const pool=slotPool(),out=[];while(out.length<3&&pool.length){const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0];if(!out.includes(k))out.push(k)}return out}
-function slotIcon(cv,k){
-  const x=cv.getContext('2d'),S=cv.width,c=S/2,h=k==='blast'?300:DROP[k][1],col='hsl('+h+',100%,62%)',lit='hsl('+h+',100%,82%)';
+function slotIcon(cv,k,tier){
+  if(k==='evo'){slotIcon(cv,G.p.wpn,'evo');return}
+  const x=cv.getContext('2d'),S=cv.width,c=S/2,h=tier==='evo'?185:tier==='leg'?45:k==='blast'?300:DROP[k][1],col='hsl('+h+',100%,62%)',lit='hsl('+h+',100%,82%)';
   x.clearRect(0,0,S,S);x.save();x.lineCap='round';x.lineJoin='round';
   const gr=x.createRadialGradient(c,c,2,c,c,c);gr.addColorStop(0,'hsla('+h+',100%,60%,.45)');gr.addColorStop(1,'hsla('+h+',100%,50%,0)');x.fillStyle=gr;x.fillRect(0,0,S,S);
   x.strokeStyle=col;x.fillStyle=col;x.lineWidth=S*.07;
@@ -1219,8 +1249,10 @@ function slotIcon(cv,k){
     case 'pwr':x.beginPath();x.moveTo(c,S*.14);x.lineTo(S*.82,S*.5);x.lineTo(S*.62,S*.5);x.lineTo(S*.62,S*.86);x.lineTo(S*.38,S*.86);x.lineTo(S*.38,S*.5);x.lineTo(S*.18,S*.5);x.closePath();x.fill();break;
     case 'shield':x.beginPath();x.moveTo(c,S*.12);x.lineTo(S*.82,S*.26);x.quadraticCurveTo(S*.8,S*.7,c,S*.9);x.quadraticCurveTo(S*.2,S*.7,S*.18,S*.26);x.closePath();x.globalAlpha=.35;x.fill();x.globalAlpha=1;x.stroke();x.lineWidth=S*.05;x.beginPath();x.moveTo(c,S*.3);x.lineTo(c,S*.72);x.stroke();break;
     case 'life':{const sp=getSpr('ship_'+SHIP.hull,SHIP.hue,0,false,SHIP.acc),sc=Math.floor(S*.62/Math.max(sp.width,sp.height));x.imageSmoothingEnabled=false;x.drawImage(sp,c-sp.width*sc/2,c-sp.height*sc/2+2,sp.width*sc,sp.height*sc);x.fillStyle='#fff';x.font='bold '+(S*.2)+'px Courier New';x.textAlign='right';x.fillText('+1',S*.96,S*.24);break}
+    default:break;
     case 'blast':for(let i=0;i<8;i++){const a=i*TAU/8;x.beginPath();x.moveTo(c+Math.cos(a)*S*.14,c+Math.sin(a)*S*.14);x.lineTo(c+Math.cos(a)*S*.42,c+Math.sin(a)*S*.42);x.stroke()}x.beginPath();x.arc(c,c,S*.12,0,TAU);x.fill();break;
   }
+  if(tier){x.strokeStyle=tier==='evo'?'#bff':'#ffe27a';x.lineWidth=S*.03;x.setLineDash([S*.06,S*.04]);x.beginPath();x.arc(c,c,S*.46,0,TAU);x.stroke()}
   x.restore();
 }
 let SLOT=null;
@@ -1229,14 +1261,16 @@ function openSlot(){
   if(G.mode!=='play'){return}
   G.mode='pick';try{speechSynthesis.cancel()}catch(e){}
   const picks=slotPick3(),box=$('slots');box.textContent='';
+  if(evoReady())picks[2]='evo';
+  const leg=picks.map(k=>k!=='evo'&&Math.random()<.06);
   $('slotTitle').textContent=G.slotWhy==='Boss down'?'Boss down: spin!':'Score goal: spin!';
   $('slotHint').style.visibility='hidden';
-  SLOT={picks,reels:[],done:0,live:true};
+  SLOT={picks,leg,reels:[],done:0,live:true};
   picks.forEach((k,i)=>{
     const b=document.createElement('button');b.type='button';b.className='reel spin';b.disabled=true;
     const cvs=document.createElement('canvas');cvs.width=cvs.height=144;cvs.setAttribute('aria-hidden','true');
     const nm=document.createElement('b'),sm=document.createElement('small');b.append(cvs,nm,sm);box.append(b);
-    const r={b,cvs,nm,sm,k,t:null};SLOT.reels.push(r);
+    const r={b,cvs,nm,sm,k,leg:leg[i],t:null};SLOT.reels.push(r);
     const pool=slotPool();let delay=55;
     const tick=()=>{if(!SLOT||!SLOT.live)return;const f=pool[Math.floor(Math.random()*pool.length)];slotIcon(cvs,f);nm.textContent=slotName(f);sm.textContent='';sweep(900,700,.03,'square',.015)};
     tick();
@@ -1248,16 +1282,24 @@ function openSlot(){
   show('slotScr');snd.power();$('banner').classList.remove('show');setTimeout(()=>say('Jackpot!'),100);
 }
 function stopReel(r){
-  slotIcon(r.cvs,r.k);r.nm.textContent=slotName(r.k);r.sm.textContent=slotInfo(r.k);r.b.classList.remove('spin');r.b.classList.add('stopped');
+  const tier=r.k==='evo'?'evo':r.leg?'leg':'';
+  slotIcon(r.cvs,r.k,tier);r.nm.textContent=slotName(r.k);r.sm.textContent=r.leg?'Legendary: triple strength':slotInfo(r.k);r.b.classList.remove('spin');r.b.classList.add('stopped');
+  if(tier){r.b.classList.add(tier==='evo'?'evo':'legend');const tg=document.createElement('i');tg.textContent=tier==='evo'?'EVOLUTION':'LEGENDARY';r.b.prepend(tg);
+    G.flash=.5;G.flashHue=tier==='evo'?185:45;sweep(500,1800,.35,'triangle',.08);setTimeout(()=>say(tier==='evo'?'Evolution!':'Legendary!'),60)}
   r.b.setAttribute('aria-label',slotName(r.k)+'. '+slotInfo(r.k));sweep(300,1200,.12,'triangle',.05);
   if(++SLOT.done===3){SLOT.reels.forEach(x=>x.b.disabled=false);$('slotHint').style.visibility='visible';try{SLOT.reels[0].b.focus({preventScroll:true})}catch(e){}}
 }
 function choose(i){
   if(!SLOT||SLOT.done<3||G.mode!=='pick')return;
-  const k=SLOT.picks[i];SLOT.live=false;SLOT=null;
+  const k=SLOT.picks[i],isLeg=SLOT.leg[i];SLOT.live=false;SLOT=null;
   show(null);G.mode='play';G.slotWait=-1;
-  const p=G.p;collect({kind:k,x:p.x,y:p.y-30*U});
-  const n=G.got[k]||1;banner(slotName(k),n>1?'Level '+n:'');setTimeout(()=>say(slotName(k)),150);
+  const p=G.p,name=slotName(k);
+  if(k==='evo'){p.evo=p.wpn;ring(p.x,p.y,260*U,185,14);burst(p.x,p.y,90,185,320,1);G.flash=.9;G.flashHue=185;snd.power();banner(name,'Evolved');setTimeout(()=>say(name+'!'),150)}
+  else{
+    for(let t=0;t<(isLeg?3:1);t++)collect({kind:k,x:p.x,y:p.y-30*U});
+    const n=G.got[k]||1;banner((isLeg?'Legendary ':'')+name,n>1?'Level '+n:'');setTimeout(()=>say((isLeg?'Legendary ':'')+name),150);
+    if(isLeg){ring(p.x,p.y,260*U,45,14);G.flash=.8;G.flashHue=45}
+  }
   G.p.inv=Math.max(G.p.inv,1.2);hudKey='';
 }
 addEventListener('keydown',e=>{if(G.mode==='pick'&&SLOT&&SLOT.done===3&&['1','2','3'].includes(e.key)){e.preventDefault();choose(+e.key-1)}});
@@ -1279,7 +1321,7 @@ function collect(d){
 function update(dt){
   G.time+=dt;
   if(G.mode==='play'){
-    if(G.slotWait<0&&G.score>=G.slotAt){G.slotAt+=Math.round(G.slotStep/((G.mods&&G.mods.dropMul)||1));G.slotStep+=15000;requestSlot(.6,'Score goal')}
+    if(G.slotWait<0&&G.score>=G.slotAt){G.slotAt*=2;requestSlot(.6,'Score goal')}
     if(G.slotWait>=0){G.slotWait-=dt;if(G.slotWait<0)openSlot()}
   }
   const p=G.p,alive=G.mode==='play';
@@ -1827,9 +1869,22 @@ function gameOver(){
   $('overLine').textContent=best?'New high score. Wave '+G.wave+'.':'You reached wave '+G.wave+'. High score '+G.hi.toLocaleString()+'.';
   const res=settleRun(),gl=$('gainLine');gl.textContent='';$('banner').classList.remove('show');
   for(const l of res.lines){const sp=document.createElement('span');sp.style.display='block';sp.textContent=l;gl.append(sp)}
-  $('shareMsg').textContent='';if(res.leveled)setTimeout(()=>announce('Level up!',true),600);
+  $('shareMsg').textContent='';if(res.leveled)setTimeout(()=>say('Level up!'),600);
   boardMe=null;G.posted=false;$('tagForm').hidden=!(G.score>0);$('tagBtn').disabled=false;$('tagMsg').textContent='';
   show('overScr');hudKey='';hud();showBoard();requestAnimationFrame(placeCaret);
+  $('nearLine').textContent='';nearMiss(G.score);
+}
+async function nearMiss(sc){
+  if(!(sc>0))return;
+  let res;try{res=await lbTop()}catch(e){return}
+  if(G.mode!=='over')return;
+  const L=res.list.filter(r=>r.score>0),n=$('nearLine');
+  const above=L.filter(r=>r.score>sc);
+  if(!L.length||!above.length){n.textContent='You are #1. Post your score!';return}
+  const rank=above.length,t=above[above.length-1];
+  const gap=(t.score-sc).toLocaleString();
+  if(rank<10)n.textContent='Only '+gap+' points from #'+rank+' '+(t.tag||'???')+'. One more run?';
+  else n.textContent=gap+' points from the top 10. One more run?';
 }
 $('startBtn').addEventListener('click',()=>start(null));
 $('dailyBtn').addEventListener('click',()=>start(runDaily()));
@@ -1840,6 +1895,7 @@ $('shipBtn').addEventListener('click',openHangar);
 $('doneShip').addEventListener('click',()=>{show('titleScr');try{$('shipBtn').focus({preventScroll:true})}catch(e){}});
 $('randShip').addEventListener('click',()=>{const r=a=>a[Math.floor(Math.random()*a.length)];SHIP.hull=r(HULLS.filter(h=>!lockText('hull:'+h[0])))[0];SHIP.hue=r(SWATCH)[1];do{SHIP.acc=r(SWATCH)[1]}while(SHIP.acc===SHIP.hue);{const ok=TRAILS.filter(t=>t[0]!=='none'&&!lockText('trail:'+t[0]));SHIP.trail=r(ok)[0]}buildHangar();snd.power()});
 applyShip();
+$('retryBtn').addEventListener('click',()=>$('againBtn').click());
 $('againBtn').addEventListener('click',()=>start(lastRun&&lastRun.type==='daily'?runDaily():lastRun&&lastRun.type==='event'?runEvent():null));
 $('resumeBtn').addEventListener('click',resume);
 $('pauseBtn').addEventListener('click',()=>{G.mode==='play'?pause():resume()});
