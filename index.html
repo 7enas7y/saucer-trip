@@ -1730,7 +1730,6 @@ function gameOver(){
   $('overLine').textContent=best?'New high score. Wave '+G.wave+'.':'You reached wave '+G.wave+'. High score '+G.hi.toLocaleString()+'.';
   const res=settleRun(),gl=$('gainLine');gl.textContent='';$('banner').classList.remove('show');
   for(const l of res.lines){const sp=document.createElement('span');sp.style.display='block';sp.textContent=l;gl.append(sp)}
-  for(const u of res.unl){const sp=document.createElement('span');sp.className='unl';sp.textContent='Unlocked: '+u;gl.append(sp)}
   $('shareMsg').textContent='';if(res.leveled)setTimeout(()=>announce('Level up!',true),600);
   boardMe=null;G.posted=false;$('tagForm').hidden=!(G.score>0);$('tagBtn').disabled=false;$('tagMsg').textContent='';
   show('overScr');hudKey='';hud();showBoard();requestAnimationFrame(placeCaret);
