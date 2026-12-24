@@ -792,10 +792,10 @@ function update(dt){
     if(b.home){let best=null,bd=1e9;for(const f of G.foes)if(f.z>b.z){const d=Math.hypot(f.x-b.x,f.y-b.y)+(f.z-b.z)*.2;if(d<bd){bd=d;best=f}}
       if(best){const k=Math.min(1,dt*4);b.vx+=((best.x-b.x)*3-b.vx)*k;b.vy+=((best.y-b.y)*3-b.vy)*k}}
     if(b.wave){b.t=(b.t||0)+dt;b.x0+=b.vx*dt;b.x=b.x0+Math.sin(b.t*9+b.ph)*b.amp;b.y+=b.vy*dt}else{b.x+=b.vx*dt;b.y+=b.vy*dt}const pz=b.z;b.z+=b.vz*dt;b.life-=dt;
-    for(const f of G.foes){if(f.dead)continue;if(b.pierce&&b.hit.has(f))continue;if(f.z>=pz-f.r*.5&&f.z<=b.z+f.r*.5&&Math.hypot(f.x-b.x,f.y-b.y)<f.r){
+    for(const f of G.foes){if(f.dead)continue;if(b.pierce&&b.hit.has(f))continue;if(f.z>=pz-f.r*.8&&f.z<=b.z+f.r*.8){const fr=Math.max(0,Math.min(1,(f.z-pz)/Math.max(1,b.z-pz))),back=(1-fr)*dt,hx=b.x-(b.wave?0:b.vx*back),hy=b.y-b.vy*back,big=f.type==='boss',R=big?f.r*1.15:Math.max(34,f.r*1.7),ry=big?.6:.85;if(((hx-f.x)/R)**2+((hy-f.y)/(R*ry))**2>1)continue;{
       const sh=f.type==='boss'&&f.guard>0,mi=f.type==='boss'&&f.mirror>0;if(mi&&Math.random()<.25){const T=(f.z-SHIPZ)/450;G.eshots.push({x:b.x,y:b.y,z:f.z,vx:(G.px-b.x)/T,vy:(G.py-b.y)/T,vz:-(f.z-SHIPZ)/T})}if(!sh&&!mi){f.hp-=b.dmg;f.fl=.08}if(b.pierce)b.hit.add(f);else b.life=0;
       G.parts.push({x:b.x,y:b.y,z:f.z,vx:0,vy:0,vz:0,life:.15,max:.15,hue:sh?190:b.hue,s:10});
-      if(f.hp<=0)kill(f);break}}
+      if(f.hp<=0)kill(f);break}}}
   }
   G.shots=G.shots.filter(b=>b.life>0&&b.z<FAR+200);
   for(const F of G.forms){F.t+=dt;if(F.z>720)F.z-=360*dt;else F.z-=22*dt;F.mx=Math.sin(F.t*.7)*110;F.my=Math.sin(F.t*1.3)*14}
