@@ -729,7 +729,7 @@ function fresh(run){
      p:{x:W/2,y:H-90*U,vx:0,cd:0,dcd:0,inv:2,wpn:'blaster',lv:1,shield:0,dmg:1,boosts:0},got:{},
      bullets:[],ufos:[],parts:[],drops:[],rings:[],texts:[],beams:[],flashes:[],queue:[],waveT:0,form:null,
      shake:0,flash:0,flashHue:0,trip:0,time:0,between:0,slow:0,seed:run.seed||((Math.random()*1e9)|0),genUsed:new Set(),names:new Set(),invert:0,dark:0,
-     run,mods:md,bossN:0,bossKills:0,maxMult:1,cease:0,waveLog:[],slotAt:Math.round(10000/(md.dropMul||1)),slotStep:30000,slotWait:-1,slotWhy:''};
+     run,mods:md,bossN:0,bossKills:0,maxMult:1,cease:0,waveLog:[],slotAt:Math.round(5000/(md.dropMul||1)),slotStep:30000,slotWait:-1,slotWhy:''};
   const p=G.p;p.wpn=META.gun;if(md.startLv)p.lv=Math.max(p.lv,md.startLv);G.blast=1+(META.lvl>=15?1:0);
   nextWave();
   if(run.label)setTimeout(()=>{if(G.mode==='play')banner(run.label,run.desc)},1400);
