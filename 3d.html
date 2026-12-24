@@ -125,7 +125,7 @@ body.idle .hud,body.idle #blastBtn,body.idle #pauseBtn{visibility:hidden}
   <span class="tag">3D: THIRD-PERSON VIEW</span>
   <h1>Saucer<br>Trip</h1>
   <p>The camera rides behind your ship. Saucers come at you out of deep space. Fly to line them up in the sight and dodge the red shots. Beat a boss or hit a score goal to spin for upgrades. Every fifth wave a mothership arrives.</p>
-  <p id="help">Drag anywhere to fly. Firing is automatic. Tap BLAST to clear the sky.</p>
+  <p id="help">Drag anywhere to fly. Double-tap to barrel roll. Firing is automatic. Tap the pink button for your ability.</p>
   <div class="pilot"><div class="lvl"><span id="pilotLvl">Pilot level 1</span><span id="pilotXp"></span></div><div class="xpbar"><i id="xpFill"></i></div></div>
   <button type="button" class="go" id="startBtn">Launch</button>
   <button type="button" class="mode" id="dailyBtn"><span>Daily run</span><b id="dailyMod"></b><small id="dailyInfo"></small></button>
@@ -509,12 +509,15 @@ function spawn(type){
 const keys=new Set();const ptr={on:false,lx:0,ly:0};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(G.mode==='play'&&['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k))e.preventDefault();keys.add(k);
   if(G.mode==='pick'&&SLOT&&SLOT.done===3&&['1','2','3'].includes(k)){e.preventDefault();choose(+k-1);return}
-  if(k==='p'||k==='escape'){G.mode==='play'?pause():G.mode==='pause'&&resume()}if(k==='x')blast();if(k==='m'){muted=!muted;store('saucer-muted',muted)}});
+  if(k==='p'||k==='escape'){G.mode==='play'?pause():G.mode==='pause'&&resume()}if(k==='x')blast();if((k===' '||k==='shift')&&G.mode==='play')barrelRoll();if(k==='m'){muted=!muted;store('saucer-muted',muted)}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-cv.addEventListener('pointerdown',e=>{wake();ptr.on=true;ptr.lx=e.clientX;ptr.ly=e.clientY;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(G.mode!=='play')return;
-  if(ptr.on){const s=(LIM*2/Math.min(W,560))*1.15*(G.invert>0?-1:1);G.px+=(e.clientX-ptr.lx)*s;G.py+=(e.clientY-ptr.ly)*s;G.tx=undefined}
-  else if(e.pointerType==='mouse'){G.tx=(e.clientX/W-.5)*LIM*2.2;G.ty=(e.clientY/H-.55)*LIM*1.6}
+let lastTap=0;
+cv.addEventListener('pointerdown',e=>{wake();ptr.on=true;ptr.lx=e.clientX;ptr.ly=e.clientY;try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  const now=performance.now();if(e.pointerType!=='mouse'&&now-lastTap<300)barrelRoll();lastTap=now});
+cv.addEventListener('pointermove',e=>{if(G.mode!=='play')return;const iv=G.invert>0?-1:1;
+  if(ptr.on&&e.pointerType!=='mouse'){ // touch: drag anywhere, the ship follows your thumb 1:1-ish across a comfortable range
+    const sx=(LIM*2)/(W*.62),sy=(LIM*1.4)/(H*.42);G.tx=(G.tx===undefined?G.px:G.tx)+(e.clientX-ptr.lx)*sx*iv;G.ty=(G.ty===undefined?G.py:G.ty)+(e.clientY-ptr.ly)*sy*iv}
+  else if(e.pointerType==='mouse'){const mx=(e.clientX/W-.5)/.4,my=(e.clientY/H-.55)/.36;G.tx=Math.max(-1,Math.min(1,mx*iv))*LIM;G.ty=Math.max(-1,Math.min(1,my*iv))*LIM*.7}
   ptr.lx=e.clientX;ptr.ly=e.clientY});
 cv.addEventListener('pointerup',()=>{ptr.on=false});cv.addEventListener('pointercancel',()=>{ptr.on=false});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
@@ -547,6 +550,9 @@ const ABIL={blast:{name:'Mind blast',short:'BLAST',desc:'Clears every bullet and
 const ABIL_LV={emp:4,nova:7,drones:10};
 function curAbil(){const m=store('saucer-meta')||{},a=m.abil;return ABIL[a]&&!abilLock(a)?a:'blast'}
 function abilLock(a){if(a==='blast'||owned().includes('abil:'+a))return '';const L=ABIL_LV[a];return L&&META.lvl<L?'Lv '+L:''}
+// barrel roll: double-tap (touch), Space or Shift. Quick sideways dodge with a moment of invulnerability.
+function barrelRoll(){if(G.mode!=='play'||(G.rollCd||0)>G.time)return;G.rollCd=G.time+1.1;G.roll3=.45;G.rdir=(G.svx||0)<0?-1:1;if(Math.abs(G.svx||0)<40&&G.tx!==undefined)G.rdir=G.tx<G.px?-1:1;
+  G.inv=Math.max(G.inv||0,.5);G.tx=Math.max(-LIM,Math.min(LIM,(G.tx===undefined?G.px:G.tx)+G.rdir*110));sweep(300,900,.25,'sawtooth',.04);noise(.3,.12,3000,400)}
 function blast(){
   if(G.mode!=='play'||!G.blast)return;const a=curAbil(),n=G.got.blast||0;
   if(a!=='blast'){wake();G.blast--;
@@ -672,14 +678,20 @@ function update(dt){
   G.trip=(G.trip||0)+((Math.min(1,(G.mult-1)/6))-(G.trip||0))*Math.min(1,dt*.8);
   if(alive){if(G.slotWait<0&&G.score>=G.slotAt){G.slotAt*=2;requestSlot(.6,'Score goal')}if(G.slotWait>=0){G.slotWait-=dt;if(G.slotWait<0)openSlot()}}
   const ax=(keys.has('arrowleft')||keys.has('a')?-1:0)+(keys.has('arrowright')||keys.has('d')?1:0),ay=(keys.has('arrowup')||keys.has('w')?-1:0)+(keys.has('arrowdown')||keys.has('s')?1:0);
-  const ox=G.px;
   const iv=G.invert>0?-1:1;if(G.invert>0)G.invert-=dt;if(G.dark>0)G.dark-=dt;
-  if(ax||ay){G.px+=ax*360*dt*iv;G.py+=ay*360*dt*iv;G.tx=undefined}
-  else if(G.tx!==undefined){G.px+=(G.tx-G.px)*Math.min(1,dt*8);G.py+=(G.ty-G.py)*Math.min(1,dt*8)}
-  G.px=Math.max(-LIM,Math.min(LIM,G.px));G.py=Math.max(-LIM*.7,Math.min(LIM*.7,G.py));
-  // camera lags behind the ship for a chase-cam feel
-  G.cx+=(G.px*.8-G.cx)*Math.min(1,dt*4);G.cy+=(G.py*.9-G.cy)*Math.min(1,dt*4);
-  G.vx+=((dt>0?(G.px-ox)/dt:0)-G.vx)*Math.min(1,dt*8);G.roll=Math.max(-.6,Math.min(.6,G.vx/600));
+  if(G.tx===undefined){G.tx=G.px;G.ty=G.py}
+  // keys accelerate the target smoothly instead of moving at one flat speed
+  G.kvx=(G.kvx||0)+((ax*iv*430)-(G.kvx||0))*Math.min(1,dt*(ax?7:12));G.kvy=(G.kvy||0)+((ay*iv*430)-(G.kvy||0))*Math.min(1,dt*(ay?7:12));
+  if(ax||ay||Math.abs(G.kvx)>1||Math.abs(G.kvy)>1){G.tx+=G.kvx*dt;G.ty+=G.kvy*dt}
+  G.tx=Math.max(-LIM,Math.min(LIM,G.tx));G.ty=Math.max(-LIM*.7,Math.min(LIM*.7,G.ty));
+  // critically damped spring: quick to respond, settles without wobble
+  const K=95,C=2*Math.sqrt(K)*.92;G.svx=(G.svx||0)+(K*(G.tx-G.px)-C*(G.svx||0))*dt;G.svy=(G.svy||0)+(K*(G.ty-G.py)-C*(G.svy||0))*dt;
+  if(G.roll3>0){G.roll3-=dt;G.svx+=G.rdir*900*dt*(G.roll3>.2?1:0)}
+  G.px+=G.svx*dt;G.py+=G.svy*dt;
+  if(G.px<-LIM||G.px>LIM){G.px=Math.max(-LIM,Math.min(LIM,G.px));G.svx*=-.2}if(G.py<-LIM*.7||G.py>LIM*.7){G.py=Math.max(-LIM*.7,Math.min(LIM*.7,G.py));G.svy*=-.2}
+  // camera follows closely with a little look-ahead in the direction you fly
+  G.cx+=(G.px*.86+G.svx*.05-G.cx)*Math.min(1,dt*6);G.cy+=(G.py*.92+G.svy*.04-G.cy)*Math.min(1,dt*6);
+  G.vx=G.svx;G.roll=Math.max(-.75,Math.min(.75,G.svx/520))+(G.roll3>0?G.rdir*(1-G.roll3/.45)*TAU:0);G.pitch=Math.max(-.3,Math.min(.3,G.svy/700));
   G.inv=Math.max(0,(G.inv||0)-dt);
   if(SHIPC.trail!=='none'&&G.mode==='play'){const sc=Math.min(.62,180/Math.max(1,F))*1.9*Math.min(1.4,1+((G.mark||1)-1)*.03);for(const x of enginePts(SHIPC))G.parts.push({x:G.px+x*sc,y:G.py+7*sc,z:SHIPZ-2,vx:(Math.random()-.5)*20,vy:(Math.random()-.5)*20,vz:120,life:.32,max:.32,hue:trailHue(G.time,x),s:2.2})}
   if(G.cease>0)G.cease-=dt;
@@ -703,11 +715,27 @@ function update(dt){
   G.forms=G.forms.filter(F=>G.foes.some(f=>f.form===F));
   for(const f of G.foes){
     f.t+=dt;f.fl=Math.max(0,f.fl-dt);
-    if(f.type==='alien'){const F=f.form;f.x=F.x+(F.mx||0)+f.gx;f.y=F.y+(F.my||0)+f.gy+Math.sin(G.time*4+f.gx)*2;f.z=F.z}
+    if(f.type==='alien'){const F=f.form;
+      if(f.dive){ // Galaga-style: peel out of formation in a loop, then swoop at you
+        f.dt2+=dt;const u=f.dt2;
+        if(u<.7){f.x+=f.sideD*160*dt;f.y-=120*dt*(1-u/.7);f.z+=60*dt}
+        else{if(!f.aim){f.aim=1;const T=(f.z-SHIPZ)/700;f.dvx=(G.px-f.x)/T;f.dvy=(G.py-f.y)/T}f.x+=f.dvx*dt+Math.sin(u*6)*40*dt;f.y+=f.dvy*dt;f.z-=700*dt}
+      }else{f.x=F.x+(F.mx||0)+f.gx;f.y=F.y+(F.my||0)+f.gy+Math.sin(G.time*4+f.gx)*2;f.z=F.z;
+        if(alive&&F.z<760&&Math.random()<dt*.05){f.dive=1;f.dt2=0;f.sideD=f.gx<0?-1:1;f.cd=.6}}}
     if(f.phantom){const b=f.phantom;if(b.dead){f.dead=true;continue}const a=G.time*1.6+f.ph;f.x=b.x+Math.cos(a)*190;f.y=b.y+Math.sin(a)*70;f.z=b.z-20;continue}
-    if(f.type==='scout'){f.z-=f.vz*dt;f.x+=Math.sin(f.t*1.6)*120*dt;f.y+=Math.cos(f.t*1.1)*60*dt}
-    if(f.type==='diver'){f.z-=f.vz*dt;const k=f.z<800?dt*1.6:dt*.3;f.x+=(G.px-f.x)*k;f.y+=(G.py-f.y)*k}
-    if(f.type==='gunner'){if(f.z>f.stop)f.z-=f.vz*dt;else{f.x+=Math.sin(f.t)*90*dt;f.leave=(f.leave||0)+dt;if(f.leave>9)f.z-=220*dt}}
+    const px0=f.x;
+    if(f.type==='scout'){ // swoop in on a curving path, then sweep across your lane
+      if(f.sw===undefined){f.sw=(Math.random()<.5?-1:1);f.ax=60+Math.random()*90;f.fr=.8+Math.random()*.8;f.lane=G.px+(Math.random()-.5)*160}
+      f.z-=f.vz*dt*(f.z<700?1.25:1);const near=Math.max(0,Math.min(1,(1100-f.z)/600));
+      f.x+=(Math.cos(f.t*f.fr)*f.ax*f.sw*(1-near)+(f.lane-f.x)*1.3*near)*dt;f.y+=Math.sin(f.t*f.fr*1.3)*f.ax*.5*dt+(G.py-40-f.y)*.4*near*dt}
+    if(f.type==='diver'){ // wobble and glow to warn you, then commit to a dive you can dodge
+      if(f.z>900){f.z-=f.vz*.7*dt;f.x+=Math.sin(f.t*5)*80*dt;f.warn=0}
+      else if(!f.commit){f.warn=(f.warn||0)+dt;f.z-=f.vz*.15*dt;f.x+=(G.px-f.x)*dt*2;f.y+=(G.py-f.y)*dt*2;if(f.warn>.55){f.commit=1;const T=(f.z-SHIPZ)/(f.vz*1.6);f.dvx=(G.px+G.svx*.25-f.x)/T;f.dvy=(G.py-f.y)/T}}
+      else{f.z-=f.vz*1.6*dt;f.x+=f.dvx*dt;f.y+=f.dvy*dt}}
+    if(f.type==='gunner'){ // hovers at range and sidesteps your incoming shots
+      if(f.z>f.stop)f.z-=f.vz*dt;else{f.leave=(f.leave||0)+dt;if(f.leave>9)f.z-=220*dt}
+      let ev=0;for(const b of G.shots)if(b.z<f.z&&f.z-b.z<500&&Math.abs(b.x-f.x)<f.r*1.6&&Math.abs(b.y-f.y)<f.r*1.6){ev=b.x<f.x?1:-1;break}
+      f.dv=(f.dv||0)+((ev?ev*260:Math.sin(f.t*.9)*90)-(f.dv||0))*Math.min(1,dt*5);f.x+=f.dv*dt;f.x=Math.max(-LIM*1.1,Math.min(LIM*1.1,f.x))}
     if(f.type==='boss'){if(f.z>f.stop)f.z-=f.vz*dt;if(f.tpx!==undefined){f.ox=f.tpx;f.oy=f.tpy;f.tpx=undefined}f.ox=f.ox||0;f.oy=f.oy||0;f.x=f.ox+Math.sin(f.t*.5)*120;f.y=-30+f.oy*.5+Math.sin(f.t*.8)*50;f.guard=Math.max(0,(f.guard||0)-dt);if(alive)bossAbility(f,dt);
       if(f.pull>0){f.pull-=dt;G.px+=(f.x-G.px)*dt*.8;G.py+=(f.y-G.py)*dt*.5}
       if(f.regen>0){f.regen-=dt;f.hp=Math.min(f.max,f.hp+f.max*.012*dt*60/60*1.2)}
@@ -716,6 +744,7 @@ function update(dt){
       const n=f.type==='boss'?(f.hp<f.max/2?9:6):f.type==='gunner'?3:1;f.cd=f.type==='boss'?1.4:f.type==='gunner'?1.6:f.type==='alien'?4+Math.random()*6:2.6+Math.random()*2;
       for(let k=0;k<n;k++){const sp=f.type==='boss'?(k-(n-1)/2)*42:(k-(n-1)/2)*30,tx=G.px+sp,ty=G.py+(f.type==='boss'?Math.sin(k)*30:0),T=(f.z-SHIPZ)/(420+G.wave*12);
         G.eshots.push({x:f.x,y:f.y,z:f.z-f.r*.3,vx:(tx-f.x)/T,vy:(ty-f.y)/T,vz:-(f.z-SHIPZ)/T})}}}
+    f.bank=(f.bank||0)+((dt>0?Math.max(-1,Math.min(1,(f.x-px0)/dt/260)):0)-(f.bank||0))*Math.min(1,dt*6);
     if(f.z<SHIPZ+25&&!f.passed){f.passed=true;if(Math.hypot(f.x-G.px,f.y-G.py)<f.r+18)hurt()}
     if(f.z<40)f.dead=true;
   }
@@ -730,11 +759,14 @@ function update(dt){
 // ---------- drawing ----------
 function drawAlien(f,sx,sy,k){
   const c=getSpr(f.spr,f.hue,Math.floor(G.time*4+f.t)%2,f.fl>0),px=f.r*2*k/c.width,w=c.width*px,h=c.height*px;if(w<1)return;
-  g.globalCompositeOperation='lighter';glow(sx,sy,w*.9,f.hue,.35);g.globalCompositeOperation='source-over';
-  g.imageSmoothingEnabled=false;g.drawImage(c,Math.round(sx-w/2),Math.round(sy-h/2),w,h);
+  g.globalCompositeOperation='lighter';glow(sx,sy,w*.9,f.hue,(f.warn>0&&!f.commit)?.8:.35);g.globalCompositeOperation='source-over';
+  g.imageSmoothingEnabled=false;g.save();g.translate(sx,sy);g.rotate((f.bank||0)*.5+(f.dive&&f.dt2<.7?f.sideD*f.dt2*3:0));g.drawImage(c,-w/2,-h/2,w,h);g.restore();
 }
 function drawSaucer(f,sx,sy,k){
   if(f.spr)return drawAlien(f,sx,sy,k);
+  if(f.bank&&f.type!=='boss'){g.save();g.translate(sx,sy);g.rotate(f.bank*.35);g.translate(-sx,-sy);drawSaucerBody(f,sx,sy,k);g.restore();return}
+  drawSaucerBody(f,sx,sy,k)}
+function drawSaucerBody(f,sx,sy,k){
   const r=f.r*k,h=f.hue,lit=f.fl>0;if(r<.6)return;const isBoss=f.type==='boss';
   g.globalCompositeOperation='lighter';glow(sx,sy+r*.25,r*(isBoss?2.2:1.8),h,isBoss?.45:.35);g.globalCompositeOperation='source-over';
   let gr=g.createLinearGradient(sx,sy-r*.3,sx,sy+r*.35);gr.addColorStop(0,lit?'#fff':'hsl('+h+',25%,78%)');gr.addColorStop(.5,lit?'#fff':'hsl('+h+',20%,42%)');gr.addColorStop(1,'hsl('+h+',30%,12%)');
@@ -770,12 +802,12 @@ function shipBody(c,sc,S,h){
     gr=c.createLinearGradient(0,-11*sc,0,-2*sc);gr.addColorStop(0,'#bff7ff');gr.addColorStop(1,'#1d6c8a');c.fillStyle=gr;c.beginPath();c.ellipse(ox*sc,-6*sc,2.8*sc,5*sc,0,0,TAU);c.fill()}
 }
 function enginePts(S){return S.hull==='twin'?[-11.5,-6.5,6.5,11.5]:[-4,4]}
-function dronePts(nd){const out=[],sides=nd===6?[-3,-2,-1,1,2,3]:nd===4?[-2,-1,1,2]:[-1,1];for(const s of sides)out.push([G.px+s*30+Math.sin(G.time*3+s)*4,G.py+6+Math.cos(G.time*2.4+s)*5]);return out}
+function dronePts(nd){if(!nd)return [];const out=[],sides=nd===6?[-3,-2,-1,1,2,3]:nd===4?[-2,-1,1,2]:[-1,1];for(const s of sides)out.push([G.px+s*30+Math.sin(G.time*3+s)*4,G.py+6+Math.cos(G.time*2.4+s)*5]);return out}
 // Your ship seen from behind: hull, swept wings, twin engines. It banks as you turn and grows with each Mark.
 function drawShip(){
-  if(G.inv>0&&Math.floor(G.time*14)%2&&G.mode==='play')return;
+  if(G.inv>0&&!(G.roll3>0)&&Math.floor(G.time*14)%2&&G.mode==='play')return;
   const [sx,sy,k]=proj(G.px,G.py,SHIPZ),m=G.mark||1,sc=k*Math.min(.62,180/Math.max(1,F))*Math.min(1.4,1+(m-1)*.03)*1.9,h=shipHue(m),fu=fusion();
-  g.save();g.translate(sx,sy);g.rotate(G.roll*.8);
+  g.save();g.translate(sx,sy);g.rotate(G.roll3>0?G.roll:G.roll*.8);g.scale(1,1-Math.abs(G.pitch||0)*.35);
   g.globalCompositeOperation='lighter';
   // evolution: aura, extra wing blades, orbiting cores
   if(m>=2){glow(0,0,(30+Math.min(m,12)*3)*sc,h,.3+Math.min(.3,m*.03));const wings=Math.min(4,Math.floor(m/2));
@@ -980,7 +1012,7 @@ $('resumeBtn').addEventListener('click',resume);$('pauseBtn').addEventListener('
 $('quitBtn').addEventListener('click',()=>{G=Object.assign(EMPTY(),{mode:'title',hi:G.hi});show('titleScr')});
 $('blastBtn').addEventListener('click',blast);$('blastBtn').addEventListener('pointerdown',e=>e.stopPropagation());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-if(!matchMedia('(pointer:coarse)').matches)$('help').textContent='Move the mouse or use arrows / WASD to fly. Firing is automatic. X for mind blast, P to pause, M to mute.';
+if(!matchMedia('(pointer:coarse)').matches)$('help').textContent='Move the mouse or use arrows / WASD to fly. Space or Shift to barrel roll. Firing is automatic. X for your ability, P to pause, M to mute.';
 let last=performance.now();
 function frame(now){requestAnimationFrame(frame);let dt=Math.max(0,Math.min(.033,(now-last)/1000));last=now;
   try{if(G.mode==='title'){G.time+=dt;G.cx=Math.sin(G.time*.2)*60;G.cy=Math.cos(G.time*.15)*30;for(const s of STARS){s.pz=s.z;s.z-=dt*300;if(s.z<10){s.z+=FAR;s.pz=s.z}}}
