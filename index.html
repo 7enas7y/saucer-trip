@@ -27,6 +27,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--void);color:var(
 button{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#wpnName{white-space:normal;display:inline-block;max-width:min(62vw,380px);line-height:1.5}
 </style>
 </head>
 <body class="idle">
@@ -169,9 +170,12 @@ body.idle .hud,body.idle #blastBtn,body.idle #wpn{visibility:hidden}
 #nearLine{color:var(--sun);font-size:clamp(11px,3vw,14px);margin:0;min-height:1.4em;max-width:min(92vw,460px);line-height:1.5;white-space:normal}
 #retryBtn{font-size:clamp(14px,4vw,18px);padding:16px 40px}
 #slotScr .big{color:var(--sun)}
-.slots{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:560px}
-.reel{width:min(30vw,160px);min-height:190px;border:3px solid var(--dim);background:linear-gradient(180deg,rgba(7,2,15,.95),rgba(30,8,50,.92));color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 6px;box-shadow:inset 0 0 18px rgba(0,0,0,.8)}
-.reel canvas{width:72px;height:72px;image-rendering:auto}
+.slots{display:flex;gap:8px;justify-content:center;flex-wrap:nowrap;width:min(540px,calc(100vw - 32px))}
+.reel{flex:1 1 0;min-width:0;max-width:170px;min-height:190px;border:3px solid var(--dim);background:linear-gradient(180deg,rgba(7,2,15,.95),rgba(30,8,50,.92));color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 6px;box-shadow:inset 0 0 18px rgba(0,0,0,.8)}
+.reel canvas{width:min(72px,18vw);height:min(72px,18vw);image-rendering:auto}
+.reel b,.reel small{overflow-wrap:anywhere;padding:0 2px}
+#slotScr{padding-left:12px;padding-right:12px}
+#slotTitle.dbl{color:#7df9ff;text-shadow:0 0 18px #7df9ff}
 .reel b{font-size:clamp(10px,2.8vw,13px);color:#fff;font-weight:normal;line-height:1.3}
 .reel small{font-size:9px;color:var(--sun);line-height:1.4;min-height:2.8em}
 .reel.spin canvas{filter:blur(1.5px)}
@@ -730,7 +734,7 @@ function fresh(run){
      bullets:[],ufos:[],parts:[],drops:[],rings:[],texts:[],beams:[],flashes:[],queue:[],waveT:0,form:null,
      shake:0,flash:0,flashHue:0,trip:0,time:0,between:0,slow:0,seed:run.seed||((Math.random()*1e9)|0),genUsed:new Set(),names:new Set(),invert:0,dark:0,
      run,mods:md,bossN:0,bossKills:0,maxMult:1,cease:0,waveLog:[],slotAt:Math.round(5000/(md.dropMul||1)),slotStep:30000,slotWait:-1,slotWhy:''};
-  const p=G.p;p.wpn=META.gun;if(md.startLv)p.lv=Math.max(p.lv,md.startLv);G.blast=1+(META.lvl>=15?1:0);
+  const p=G.p;p.wpn=META.gun;if(md.startLv)p.lv=Math.max(p.lv,md.startLv);p.guns={[p.wpn]:p.lv};p.gcd={};p.evos={};G.blast=1+(META.lvl>=15?1:0);
   nextWave();
   if(run.label)setTimeout(()=>{if(G.mode==='play')banner(run.label,run.desc)},1400);
 }
@@ -1093,23 +1097,22 @@ function updateBoss(u,dt,alive,es){
 
 // ---------- weapons ----------
 const WPN={blaster:{name:'BLASTER',hue:50},spread:{name:'SPREAD',hue:30},laser:{name:'LASER',hue:190},homing:{name:'HOMING',hue:330},wave:{name:'WAVE',hue:270}};
-function shot(x,y,a,spd,o){const b=Object.assign({x,y,vx:Math.sin(a)*spd*U,vy:-Math.cos(a)*spd*U,r:4*U,own:1,dmg:1,kind:'bolt',hue:(G.time*240)%360,life:4},o||{});b.dmg*=(G.p.dmg||1)*((G.mods&&G.mods.dmg)||1)*(G.p.evo&&G.p.evo===G.p.wpn?1.5:1);G.bullets.push(b)}
-function fire(p){
-  const L=p.lv,y=p.y-16*U;
-  switch(p.wpn){
-    case 'blaster':{p.cd=.15-L*.012;const offs=[[0],[-6,6],[-9,0,9],[-13,-4,4,13],[-15,-7,0,7,15]][L-1];for(const o of offs)shot(p.x+o*U,y,L>=3?o/15*.1:0,720);break}
-    case 'spread':{p.cd=.2-L*.012;const n=[3,5,5,7,9][L-1],st=L>=3?.16:.12;for(let k=0;k<n;k++)shot(p.x,y,(k-(n-1)/2)*st,660,{hue:(25+k*9)%360});break}
-    case 'laser':{p.cd=.12-L*.01;const xs=L>=3?[-8,8]:[0];if(L>=5)xs.push(0);for(const o of xs)shot(p.x+o*U,y,0,1300,{kind:'laser',pierce:true,hit:[],w:(2+L*.7)*U,hue:185+o});break}
-    case 'homing':{p.cd=L>=5?.28:.36;const n=Math.min(4,L);for(let k=0;k<n;k++)shot(p.x+(k-(n-1)/2)*10*U,y,(k-(n-1)/2)*.55,360,{kind:'missile',dmg:2,turn:5+L,hue:330,life:2.6});break}
-    case 'wave':{p.cd=.25-L*.02;const n=L>=3?2:1;for(let k=0;k<n;k++)shot(p.x,y,0,560,{kind:'wave',pierce:true,hit:[],r:(6+L*1.6)*U,ph:k*Math.PI,amp:(18+L*7)*U,x0:p.x,t:0,hue:270});break}
+function shot(x,y,a,spd,o){const b=Object.assign({x,y,vx:Math.sin(a)*spd*U,vy:-Math.cos(a)*spd*U,r:4*U,own:1,dmg:1,kind:'bolt',hue:(G.time*240)%360,life:4},o||{});b.dmg*=(G.p.dmg||1)*((G.mods&&G.mods.dmg)||1)*(CUR_EVO?1.5:1);G.bullets.push(b)}
+let CUR_EVO=false;
+function fireGun(p,w,L){
+  const y=p.y-16*U;
+  switch(w){
+    case 'blaster':{p.gcd[w]=.15-L*.012;const offs=[[0],[-6,6],[-9,0,9],[-13,-4,4,13],[-15,-7,0,7,15]][L-1];for(const o of offs)shot(p.x+o*U,y,L>=3?o/15*.1:0,720);break}
+    case 'spread':{p.gcd[w]=.2-L*.012;const n=[3,5,5,7,9][L-1],st=L>=3?.16:.12;for(let k=0;k<n;k++)shot(p.x,y,(k-(n-1)/2)*st,660,{hue:(25+k*9)%360});break}
+    case 'laser':{p.gcd[w]=.12-L*.01;const xs=L>=3?[-8,8]:[0];if(L>=5)xs.push(0);for(const o of xs)shot(p.x+o*U,y,0,1300,{kind:'laser',pierce:true,hit:[],w:(2+L*.7)*U,hue:185+o});break}
+    case 'homing':{p.gcd[w]=L>=5?.28:.36;const n=Math.min(4,L);for(let k=0;k<n;k++)shot(p.x+(k-(n-1)/2)*10*U,y,(k-(n-1)/2)*.55,360,{kind:'missile',dmg:2,turn:5+L,hue:330,life:2.6});break}
+    case 'wave':{p.gcd[w]=.25-L*.02;const n=L>=3?2:1;for(let k=0;k<n;k++)shot(p.x,y,0,560,{kind:'wave',pierce:true,hit:[],r:(6+L*1.6)*U,ph:k*Math.PI,amp:(18+L*7)*U,x0:p.x,t:0,hue:270});break}
   }
-  if(p.evo&&p.evo===p.wpn)evoFire(p,L,y);
-  snd.pew();
+  if(p.evos[w])evoFire(p,w,y);
 }
 // Evolved guns: extra shots on top of the max-level pattern, all gold-hot and 50% stronger
-function evoFire(p,L,y){
-  const o={evo:1};
-  switch(p.wpn){
+function evoFire(p,w,y){
+  switch(w){
     case 'blaster':for(const a of [-.22,-.11,.11,.22])shot(p.x,y,a,780,{r:6*U,pierce:true,hit:[],hue:48,evo:1});break;
     case 'spread':for(let k=0;k<8;k++)shot(p.x,y,(k-3.5)*.1+.05,700,{hue:40+k*4,pierce:true,hit:[],evo:1});break;
     case 'laser':for(const x of [-20,20])shot(p.x+x*U,y,0,1400,{kind:'laser',pierce:true,hit:[],w:9*U,hue:55,evo:1});break;
@@ -1118,7 +1121,9 @@ function evoFire(p,L,y){
   }
 }
 const EVO={blaster:['Star Cannon','pwr','Power Up'],spread:['Hailstorm','shield','Shield'],laser:['Death Ray','pwr','Power Up'],homing:['Swarm Missiles','blast','an ability charge'],wave:['Tsunami','life','1UP']};
-function evoReady(){const p=G.p,e=EVO[p.wpn];return e&&p.lv>=5&&p.evo!==p.wpn&&(G.got[e[1]]||0)>=1}
+function evoReady(){const p=G.p;for(const w in p.guns){const e=EVO[w];if(e&&p.guns[w]>=5&&!p.evos[w]&&(G.got[e[1]]||0)>=1)return w}return null}
+function syncLv(p){p.lv=p.guns[p.wpn]||1}
+function gunList(p){return Object.keys(p.guns)}
 const dronePos=(p,side)=>({x:p.x+side*34*U,y:p.y+8*U+Math.sin(G.time*5+side)*4*U});
 
 // ---------- helpers ----------
@@ -1174,7 +1179,7 @@ function rollDrop(){
 function hurtPlayer(){
   const p=G.p;if(p.inv>0||G.mode!=='play')return;
   if(p.shield){p.shield--;p.inv=1;ring(p.x,p.y,120*U,150,8);snd.zap();text(p.x,p.y-30*U,p.shield?'SHIELD '+p.shield:'SHIELD DOWN',150);return}
-  G.lives--;p.inv=2.4;if(p.lv>1){p.lv--;text(p.x,p.y-30*U,'POWER DOWN',0)}if(p.boosts>0){p.boosts--;p.dmg=Math.min(4,1+.1*p.boosts+.02*p.boosts*p.boosts)}
+  G.lives--;p.inv=2.4;{let hw=null;for(const w in p.guns)if(p.guns[w]>1&&(!hw||p.guns[w]>p.guns[hw]))hw=w;if(hw){p.guns[hw]--;syncLv(p);text(p.x,p.y-30*U,'POWER DOWN',0)}}if(p.boosts>0){p.boosts--;p.dmg=Math.min(4,1+.1*p.boosts+.02*p.boosts*p.boosts)}
   G.chain=0;G.mult=1;
   burst(p.x,p.y,90,180,300,1.2);debris(p.x,p.y,14,190);ring(p.x,p.y,220*U,300,10);G.flashes.push({x:p.x,y:p.y,r:160*U,life:.4,max:.4});
   G.shake=20;G.flash=.8;G.flashHue=330;snd.die();
@@ -1215,13 +1220,13 @@ const WNAME={blaster:'Blaster!',spread:'Spread shot!',laser:'Laser!',homing:'Hom
 function boost(p){p.boosts++;p.dmg=Math.min(4,1+.1*p.boosts+.02*p.boosts*p.boosts)}
 // ---------- slot machine: beat a boss or hit a score goal, then pick 1 of 3 ----------
 const SLOT_NAME={blaster:'Blaster',spread:'Spread Shot',laser:'Laser',homing:'Homing Missiles',wave:'Wave Cannon',pwr:'Power Up',shield:'Shield',life:'1UP'};
-function slotName(k){return k==='evo'?EVO[G.p.wpn][0]:k==='blast'?ABIL[META.abil].name:SLOT_NAME[k]}
+function slotName(k){return k==='evo'?EVO[(SLOT&&SLOT.evoGun)||evoReady()||G.p.wpn][0]:k==='blast'?ABIL[META.abil].name:SLOT_NAME[k]}
 function slotInfo(k){
   const p=G.p,n=(G.got[k]||0)+1;
-  if(k==='evo')return 'Evolves your '+WPN[p.wpn].name.toLowerCase()+': more shots, 50% more damage';
-  if(WPN[k]&&k===p.wpn&&p.lv>=5&&EVO[k]&&p.evo!==k)return 'Max level. Evolves with '+EVO[k][2];
-  if(k==='pwr')return p.lv<5?'Weapon level '+p.lv+' to '+(p.lv+1):'Overcharge: more damage';
-  if(WPN[k])return k===p.wpn?(p.lv<5?'Same gun: level '+p.lv+' to '+(p.lv+1):'Same gun: overcharge'):'Switch guns, keep level '+p.lv;
+  if(k==='evo'){const w=(SLOT&&SLOT.evoGun)||evoReady()||p.wpn;return 'Evolves your '+WPN[w].name.toLowerCase()+': more shots, 50% more damage'}
+  if(WPN[k]&&p.guns[k]>=5&&EVO[k]&&!p.evos[k])return 'Max level. Evolves with '+EVO[k][2];
+  if(k==='pwr')return gunList(p).length>1?'Every gun +1 level':(p.lv<5?'Weapon level '+p.lv+' to '+(p.lv+1):'Overcharge: more damage');
+  if(WPN[k])return p.guns[k]?(p.guns[k]<5?'Level '+p.guns[k]+' to '+(p.guns[k]+1):'Overcharge'):'Adds to your guns. Fires with them';
   if(k==='shield')return 'Shield '+p.shield+' to '+Math.min(5,p.shield+1+(n>=3?1:0))+(n>1?' (Lv '+n+')':'');
   if(k==='life')return 'Lives '+G.lives+' to '+Math.min(5,G.lives+1);
   if(k==='blast')return '+1 charge'+(n>1?', '+ABIL[META.abil].short.toLowerCase()+' Lv '+n:'');
@@ -1234,7 +1239,7 @@ function slotPool(){
 }
 function slotPick3(){const pool=slotPool(),out=[];while(out.length<3&&pool.length){const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0];if(!out.includes(k))out.push(k)}return out}
 function slotIcon(cv,k,tier){
-  if(k==='evo'){slotIcon(cv,G.p.wpn,'evo');return}
+  if(k==='evo'){slotIcon(cv,(SLOT&&SLOT.evoGun)||evoReady()||G.p.wpn,'evo');return}
   const x=cv.getContext('2d'),S=cv.width,c=S/2,h=tier==='evo'?185:tier==='leg'?45:k==='blast'?300:DROP[k][1],col='hsl('+h+',100%,62%)',lit='hsl('+h+',100%,82%)';
   x.clearRect(0,0,S,S);x.save();x.lineCap='round';x.lineJoin='round';
   const gr=x.createRadialGradient(c,c,2,c,c,c);gr.addColorStop(0,'hsla('+h+',100%,60%,.45)');gr.addColorStop(1,'hsla('+h+',100%,50%,0)');x.fillStyle=gr;x.fillRect(0,0,S,S);
@@ -1261,11 +1266,12 @@ function openSlot(){
   if(G.mode!=='play'){return}
   G.mode='pick';try{speechSynthesis.cancel()}catch(e){}
   const picks=slotPick3(),box=$('slots');box.textContent='';
-  if(evoReady())picks[2]='evo';
+  const eg=evoReady();if(eg)picks[2]='evo';
   const leg=picks.map(k=>k!=='evo'&&Math.random()<.06);
-  $('slotTitle').textContent=G.slotWhy==='Boss down'?'Boss down: spin!':'Score goal: spin!';
+  $('slotTitle').textContent=G.slotWhy==='Boss down'?'Boss down: spin!':G.slotWhy==='Double'?'Double spin: pick again!':'Score goal: spin!';$('slotTitle').classList.toggle('dbl',G.slotWhy==='Double');
   $('slotHint').style.visibility='hidden';
-  SLOT={picks,leg,reels:[],done:0,live:true};
+  const dbl=G.slotWhy!=='Double'&&Math.random()<.15;
+  SLOT={picks,leg,evoGun:eg,dbl,reels:[],done:0,live:true};
   picks.forEach((k,i)=>{
     const b=document.createElement('button');b.type='button';b.className='reel spin';b.disabled=true;
     const cvs=document.createElement('canvas');cvs.width=cvs.height=144;cvs.setAttribute('aria-hidden','true');
@@ -1287,31 +1293,36 @@ function stopReel(r){
   if(tier){r.b.classList.add(tier==='evo'?'evo':'legend');const tg=document.createElement('i');tg.textContent=tier==='evo'?'EVOLUTION':'LEGENDARY';r.b.prepend(tg);
     G.flash=.5;G.flashHue=tier==='evo'?185:45;sweep(500,1800,.35,'triangle',.08);setTimeout(()=>say(tier==='evo'?'Evolution!':'Legendary!'),60)}
   r.b.setAttribute('aria-label',slotName(r.k)+'. '+slotInfo(r.k));sweep(300,1200,.12,'triangle',.05);
-  if(++SLOT.done===3){SLOT.reels.forEach(x=>x.b.disabled=false);$('slotHint').style.visibility='visible';try{SLOT.reels[0].b.focus({preventScroll:true})}catch(e){}}
+  if(++SLOT.done===3&&SLOT.dbl){$('slotTitle').textContent='DOUBLE SPIN! Pick one, then spin again';$('slotTitle').classList.add('dbl');sweep(400,1600,.4,'square',.06);G.flash=.4;G.flashHue=185;setTimeout(()=>say('Double spin!'),250)}
+  if(SLOT.done===3){SLOT.reels.forEach(x=>x.b.disabled=false);$('slotHint').style.visibility='visible';try{SLOT.reels[0].b.focus({preventScroll:true})}catch(e){}}
 }
 function choose(i){
   if(!SLOT||SLOT.done<3||G.mode!=='pick')return;
-  const k=SLOT.picks[i],isLeg=SLOT.leg[i];SLOT.live=false;SLOT=null;
+  const k=SLOT.picks[i],isLeg=SLOT.leg[i],evoGun=SLOT.evoGun,again=SLOT.dbl;
+  const name0=k==='evo'?EVO[evoGun][0]:null;SLOT.live=false;SLOT=null;
   show(null);G.mode='play';G.slotWait=-1;
-  const p=G.p,name=slotName(k);
-  if(k==='evo'){p.evo=p.wpn;ring(p.x,p.y,260*U,185,14);burst(p.x,p.y,90,185,320,1);G.flash=.9;G.flashHue=185;snd.power();banner(name,'Evolved');setTimeout(()=>say(name+'!'),150)}
+  const p=G.p,name=name0||slotName(k);
+  if(k==='evo'){p.evos[evoGun]=1;ring(p.x,p.y,260*U,185,14);burst(p.x,p.y,90,185,320,1);G.flash=.9;G.flashHue=185;snd.power();banner(name,'Evolved');setTimeout(()=>say(name+'!'),150)}
   else{
     for(let t=0;t<(isLeg?3:1);t++)collect({kind:k,x:p.x,y:p.y-30*U});
     const n=G.got[k]||1;banner((isLeg?'Legendary ':'')+name,n>1?'Level '+n:'');setTimeout(()=>say((isLeg?'Legendary ':'')+name),150);
     if(isLeg){ring(p.x,p.y,260*U,45,14);G.flash=.8;G.flashHue=45}
   }
   G.p.inv=Math.max(G.p.inv,1.2);hudKey='';
+  G.slotWhy='';if(again){G.slotWait=-1;requestSlot(1.1,'Double')}
 }
 addEventListener('keydown',e=>{if(G.mode==='pick'&&SLOT&&SLOT.done===3&&['1','2','3'].includes(e.key)){e.preventDefault();choose(+e.key-1)}});
 function collect(d){
   const p=G.p,k=d.kind,n=(G.got[k]=(G.got[k]||0)+1);
   snd.power();ring(d.x,d.y,90*U,DROP[k][1],5);burst(d.x,d.y,30,DROP[k][1],220,.6);
-  if(k==='pwr'||k===p.wpn){
-    boost(p);
-    if(p.lv<5){p.lv++;announce(p.lv===5?'Maximum power!':'Power up!',true,true);if(p.lv===4)text(p.x,p.y-40*U,'DRONES ONLINE',190)}
-    else announce('Overcharged!',true,true);
+  if(k==='pwr'||WPN[k]){
+    boost(p);const was=p.lv;
+    if(k==='pwr'){let up=false;for(const w in p.guns)if(p.guns[w]<5){p.guns[w]++;up=true}syncLv(p);announce(up?(gunList(p).every(w=>p.guns[w]>=5)?'Maximum power!':'Power up!'):'Overcharged!',true,true)}
+    else if(p.guns[k]){if(p.guns[k]<5){p.guns[k]++;syncLv(p);announce(p.guns[k]===5?'Maximum '+WNAME[k].replace('!','').toLowerCase()+'!':WNAME[k],true,true)}else announce('Overcharged!',true,true)}
+    else{p.guns[k]=1;p.gcd[k]=0;announce(WNAME[k],true,true);text(p.x,p.y-40*U,'+'+WPN[k].name,WPN[k].hue)}
+    if(was<4&&p.lv>=4)text(p.x,p.y-40*U,'DRONES ONLINE',190);
     text(p.x,p.y-56*U,'DMG x'+p.dmg.toFixed(2),50);
-  }else if(WPN[k]){p.wpn=k;boost(p);announce(WNAME[k],true,true);text(p.x,p.y-56*U,'DMG x'+p.dmg.toFixed(2),50)}
+  }
   if(k==='shield'){p.shield=Math.min(5,p.shield+1+(n>=3?1:0));announce(p.shield>1?'Shield level '+p.shield+'!':'Shield up!',true,true)}
   if(k==='blast'){G.blast=Math.min(5,G.blast+1);announce('Mind blast ready!',true,true)}
   if(k==='life'){G.lives=Math.min(5,G.lives+1);announce('Extra life!',true,true)}
@@ -1340,7 +1351,7 @@ function update(dt){
     p.x=Math.max(18*U,Math.min(W-18*U,p.x));p.y=Math.max(H*.42,Math.min(H-28*U,p.y));
     p.vx+=((dt>0?(p.x-ox)/dt:0)-p.vx)*Math.min(1,dt*10);
     p.inv=Math.max(0,p.inv-dt);
-    p.cd-=dt;if(p.cd<=0)fire(p);
+    {let f=0;for(const w in p.guns){p.gcd[w]=(p.gcd[w]||0)-dt;if(p.gcd[w]<=0){CUR_EVO=!!p.evos[w];fireGun(p,w,p.guns[w]);f=1}}CUR_EVO=false;if(f)snd.pew()}
     if(G.cease>0)G.cease-=dt;
     if(p.swarm>0){p.swarm-=dt;p.scd=(p.scd||0)-dt;if(p.scd<=0){p.scd=.18;for(const side of [-2,-1,1,2]){const d=dronePos(p,side);shot(d.x,d.y-6*U,side*.04,780,{r:3*U,hue:190})}}}
     if(p.lv>=4){
@@ -1755,7 +1766,7 @@ let hudKey='';
 function hud(){
   if(!G.ufos)return;
   const bosses=G.ufos.filter(u=>u.type==='boss'),boss=bosses[0],bossHp=bosses.reduce((a,b)=>a+Math.max(0,b.hp),0);
-  const key=[G.score,G.hi,G.wave,G.lives,G.mult,G.blast,boss?Math.ceil(bossHp)+'|'+boss.shield+'|'+boss.pods:-1,G.p.wpn,G.p.lv,G.p.dmg,G.mode,REC?REC.tag+REC.score:''].join();
+  const key=[G.score,G.hi,G.wave,G.lives,G.mult,G.blast,boss?Math.ceil(bossHp)+'|'+boss.shield+'|'+boss.pods:-1,JSON.stringify(G.p.guns||{}),G.p.wpn,G.p.lv,G.p.dmg,G.mode,REC?REC.tag+REC.score:''].join();
   if(key===hudKey)return;hudKey=key;
   $('score').textContent=G.score.toLocaleString();
   const hiEl=$('hi');
@@ -1767,7 +1778,7 @@ function hud(){
   $('mult').textContent='x'+G.mult;$('mult').classList.toggle('on',G.mult>1);
   $('lives').innerHTML='<i></i>'.repeat(Math.max(0,Math.min(5,G.lives)));$('lives').setAttribute('aria-label',G.lives+' lives');
   $('blastN').textContent=G.blast;$('blastBtn').disabled=!G.blast||G.mode!=='play';
-  $('wpnName').textContent=WPN[G.p.wpn].name+(G.p.lv===5?' MAX':' LV'+G.p.lv)+(G.p.dmg>1?' DMG x'+G.p.dmg.toFixed(1):'');$('wpn').style.color='hsl('+WPN[G.p.wpn].hue+',100%,68%)';
+  {const gs=G.p.guns||{[G.p.wpn]:G.p.lv};$('wpnName').textContent=Object.keys(gs).map(w=>WPN[w].name+(gs[w]>=5?' MAX':' '+gs[w])).join(' + ')+(G.p.dmg>1?'  DMG x'+G.p.dmg.toFixed(1):'')}$('wpn').style.color='hsl('+WPN[G.p.wpn].hue+',100%,68%)';
   $('pips').innerHTML=[1,2,3,4,5].map(k=>'<i'+(k<=G.p.lv?' class="on"':'')+'></i>').join('');
   $('boss').hidden=!boss;
   if(boss){
