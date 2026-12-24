@@ -1097,7 +1097,7 @@ function updateBoss(u,dt,alive,es){
 
 // ---------- weapons ----------
 const WPN={blaster:{name:'BLASTER',hue:50},spread:{name:'SPREAD',hue:30},laser:{name:'LASER',hue:190},homing:{name:'HOMING',hue:330},wave:{name:'WAVE',hue:270}};
-function shot(x,y,a,spd,o){const b=Object.assign({x,y,vx:Math.sin(a)*spd*U,vy:-Math.cos(a)*spd*U,r:4*U,own:1,dmg:1,kind:'bolt',hue:(G.time*240)%360,life:4},o||{});b.dmg*=(G.p.dmg||1)*((G.mods&&G.mods.dmg)||1)*(CUR_EVO?1.5:1);G.bullets.push(b)}
+function shot(x,y,a,spd,o){const b=Object.assign({x,y,vx:Math.sin(a)*spd*U,vy:-Math.cos(a)*spd*U,r:4*U,own:1,dmg:1,kind:'bolt',hue:(G.time*240)%360,life:4},o||{});if(CUR_FUSE&&b.own){b.fuse=CUR_FUSE.tier;b.hue=CUR_FUSE.hue;b.dmg*=CUR_FUSE.tier===3?1.45:1.2}b.dmg*=(G.p.dmg||1)*((G.mods&&G.mods.dmg)||1)*(CUR_EVO?1.5:1);G.bullets.push(b)}
 let CUR_EVO=false;
 function fireGun(p,w,L){
   const y=p.y-16*U;
@@ -1122,6 +1122,15 @@ function evoFire(p,w,y){
 }
 const EVO={blaster:['Star Cannon','pwr','Power Up'],spread:['Hailstorm','shield','Shield'],laser:['Death Ray','pwr','Power Up'],homing:['Swarm Missiles','blast','an ability charge'],wave:['Tsunami','life','1UP']};
 function evoReady(){const p=G.p;for(const w in p.guns){const e=EVO[w];if(e&&p.guns[w]>=5&&!p.evos[w]&&(G.got[e[1]]||0)>=1)return w}return null}
+const FUSE={
+  'blaster+spread':'Scatter Cannon','blaster+laser':'Pulse Lance','blaster+homing':'Seeker Storm','blaster+wave':'Ripple Gun',
+  'laser+spread':'Prism Fan','homing+spread':'Hornet Nest','spread+wave':'Tidal Spray','homing+laser':'Lock-On Beam','laser+wave':'Helix Beam','homing+wave':'Serpent Swarm',
+  'blaster+laser+spread':'Nova Prism','blaster+homing+spread':'Hive Cannon','blaster+spread+wave':'Tsunami Burst','blaster+homing+laser':'Star Lancer','blaster+laser+wave':'Quasar Coil',
+  'blaster+homing+wave':'Viper Storm','homing+laser+spread':'Aurora Swarm','laser+spread+wave':'Spectrum Wave','homing+spread+wave':'Kraken','homing+laser+wave':'Singularity'};
+const fuseKey=ks=>ks.slice().sort().join('+');
+function fuseHue(key){let h=0;for(let i=0;i<key.length;i++)h=(h*31+key.charCodeAt(i))>>>0;return [52,170,195,280,300,140,30,320,60,210][h%10]}
+function fusion(p){const ks=Object.keys(p.guns||{});if(ks.length<2)return null;const key=fuseKey(ks);return {name:FUSE[key],tier:ks.length,hue:fuseHue(key)}}
+let CUR_FUSE=null;
 function syncLv(p){p.lv=p.guns[p.wpn]||1}
 function gunList(p){return Object.keys(p.guns)}
 const dronePos=(p,side)=>({x:p.x+side*34*U,y:p.y+8*U+Math.sin(G.time*5+side)*4*U});
@@ -1226,7 +1235,7 @@ function slotInfo(k){
   if(k==='evo'){const w=(SLOT&&SLOT.evoGun)||evoReady()||p.wpn;return 'Evolves your '+WPN[w].name.toLowerCase()+': more shots, 50% more damage'}
   if(WPN[k]&&p.guns[k]>=5&&EVO[k]&&!p.evos[k])return 'Max level. Evolves with '+EVO[k][2];
   if(k==='pwr')return gunList(p).length>1?'Every gun +1 level':(p.lv<5?'Weapon level '+p.lv+' to '+(p.lv+1):'Overcharge: more damage');
-  if(WPN[k])return p.guns[k]?(p.guns[k]<5?'Level '+p.guns[k]+' to '+(p.guns[k]+1):'Overcharge'):'Adds to your guns. Fires with them';
+  if(WPN[k]){if(p.guns[k])return p.guns[k]<5?'Level '+p.guns[k]+' to '+(p.guns[k]+1):'Overcharge';const nk=fuseKey(gunList(p).concat(k));return (gunList(p).length>=2?'Final fusion: ':'Fuses into ')+FUSE[nk]}
   if(k==='shield')return 'Shield '+p.shield+' to '+Math.min(5,p.shield+1+(n>=3?1:0))+(n>1?' (Lv '+n+')':'');
   if(k==='life')return 'Lives '+G.lives+' to '+Math.min(5,G.lives+1);
   if(k==='blast')return '+1 charge'+(n>1?', '+ABIL[META.abil].short.toLowerCase()+' Lv '+n:'');
@@ -1235,7 +1244,8 @@ function slotInfo(k){
 function slotPool(){
   const p=G.p,pool=['pwr','pwr','shield','blast','blaster','spread','laser','homing','wave'];
   if(G.lives<5)pool.push('life');
-  return pool.filter(k=>!(k==='shield'&&p.shield>=5));
+  const full=gunList(p).length>=3;
+  return pool.filter(k=>!(k==='shield'&&p.shield>=5)&&!(full&&WPN[k]&&!p.guns[k]));
 }
 function slotPick3(){const pool=slotPool(),out=[];while(out.length<3&&pool.length){const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0];if(!out.includes(k))out.push(k)}return out}
 function slotIcon(cv,k,tier){
@@ -1270,7 +1280,7 @@ function openSlot(){
   const leg=picks.map(k=>k!=='evo'&&Math.random()<.06);
   $('slotTitle').textContent=G.slotWhy==='Boss down'?'Boss down: spin!':G.slotWhy==='Double'?'Double spin: pick again!':'Score goal: spin!';$('slotTitle').classList.toggle('dbl',G.slotWhy==='Double');
   $('slotHint').style.visibility='hidden';
-  const dbl=G.slotWhy!=='Double'&&Math.random()<.15;
+  const dbl=false;
   SLOT={picks,leg,evoGun:eg,dbl,reels:[],done:0,live:true};
   picks.forEach((k,i)=>{
     const b=document.createElement('button');b.type='button';b.className='reel spin';b.disabled=true;
@@ -1305,7 +1315,7 @@ function choose(i){
   if(k==='evo'){p.evos[evoGun]=1;ring(p.x,p.y,260*U,185,14);burst(p.x,p.y,90,185,320,1);G.flash=.9;G.flashHue=185;snd.power();banner(name,'Evolved');setTimeout(()=>say(name+'!'),150)}
   else{
     for(let t=0;t<(isLeg?3:1);t++)collect({kind:k,x:p.x,y:p.y-30*U});
-    const n=G.got[k]||1;banner((isLeg?'Legendary ':'')+name,n>1?'Level '+n:'');setTimeout(()=>say((isLeg?'Legendary ':'')+name),150);
+    const n=G.got[k]||1;if(!G.fusedNow){banner((isLeg?'Legendary ':'')+name,n>1?'Level '+n:'');setTimeout(()=>say((isLeg?'Legendary ':'')+name),150)}G.fusedNow=false;
     if(isLeg){ring(p.x,p.y,260*U,45,14);G.flash=.8;G.flashHue=45}
   }
   G.p.inv=Math.max(G.p.inv,1.2);hudKey='';
@@ -1319,7 +1329,7 @@ function collect(d){
     boost(p);const was=p.lv;
     if(k==='pwr'){let up=false;for(const w in p.guns)if(p.guns[w]<5){p.guns[w]++;up=true}syncLv(p);announce(up?(gunList(p).every(w=>p.guns[w]>=5)?'Maximum power!':'Power up!'):'Overcharged!',true,true)}
     else if(p.guns[k]){if(p.guns[k]<5){p.guns[k]++;syncLv(p);announce(p.guns[k]===5?'Maximum '+WNAME[k].replace('!','').toLowerCase()+'!':WNAME[k],true,true)}else announce('Overcharged!',true,true)}
-    else{p.guns[k]=1;p.gcd[k]=0;announce(WNAME[k],true,true);text(p.x,p.y-40*U,'+'+WPN[k].name,WPN[k].hue)}
+    else if(gunList(p).length<3){p.guns[k]=1;p.gcd[k]=0;const fu=fusion(p);if(fu){G.fusedNow=true;banner((fu.tier===3?'Final fusion: ':'Fusion: ')+fu.name,gunList(p).map(w=>WPN[w].name).join(' + '));setTimeout(()=>say('Fusion! '+fu.name),300);ring(p.x,p.y,240*U,fu.hue,14);G.flash=.6;G.flashHue=fu.hue}else announce(WNAME[k],true,true)}
     if(was<4&&p.lv>=4)text(p.x,p.y-40*U,'DRONES ONLINE',190);
     text(p.x,p.y-56*U,'DMG x'+p.dmg.toFixed(2),50);
   }
@@ -1351,7 +1361,7 @@ function update(dt){
     p.x=Math.max(18*U,Math.min(W-18*U,p.x));p.y=Math.max(H*.42,Math.min(H-28*U,p.y));
     p.vx+=((dt>0?(p.x-ox)/dt:0)-p.vx)*Math.min(1,dt*10);
     p.inv=Math.max(0,p.inv-dt);
-    {let f=0;for(const w in p.guns){p.gcd[w]=(p.gcd[w]||0)-dt;if(p.gcd[w]<=0){CUR_EVO=!!p.evos[w];fireGun(p,w,p.guns[w]);f=1}}CUR_EVO=false;if(f)snd.pew()}
+    {let f=0;CUR_FUSE=fusion(p);for(const w in p.guns){p.gcd[w]=(p.gcd[w]||0)-dt;if(p.gcd[w]<=0){CUR_EVO=!!p.evos[w];fireGun(p,w,p.guns[w]);f=1}}CUR_EVO=false;CUR_FUSE=null;if(f)snd.pew()}
     if(G.cease>0)G.cease-=dt;
     if(p.swarm>0){p.swarm-=dt;p.scd=(p.scd||0)-dt;if(p.scd<=0){p.scd=.18;for(const side of [-2,-1,1,2]){const d=dronePos(p,side);shot(d.x,d.y-6*U,side*.04,780,{r:3*U,hue:190})}}}
     if(p.lv>=4){
@@ -1705,7 +1715,16 @@ function draw(dt){
   }
   for(const b of G.bullets){
     if(b.own){
-      if(b.kind==='laser'){g.fillStyle='hsla('+b.hue+',100%,60%,.5)';g.fillRect(b.x-b.w,b.y-26*U,b.w*2,40*U);g.fillStyle='#e8ffff';g.fillRect(b.x-b.w/2,b.y-24*U,b.w,36*U)}
+      if(b.fuse){const h=b.hue,t3=b.fuse===3;
+        if(b.kind==='laser'){g.fillStyle='hsla('+h+',100%,60%,.55)';g.fillRect(b.x-b.w*1.4,b.y-28*U,b.w*2.8,44*U);g.fillStyle='hsla('+((h+40)%360)+',100%,80%,.9)';g.fillRect(b.x-b.w*.7,b.y-27*U,b.w*1.4,42*U);g.fillStyle='#fff';g.fillRect(b.x-b.w/4,b.y-26*U,b.w/2,40*U)}
+        else{const r=(b.kind==='wave'?b.r*.7:4.5*U)*(t3?1.3:1);glow(b.x,b.y,r*3.2,h,.7);glow(b.x-b.vx*.02,b.y-b.vy*.02,r*2.2,h,.35);
+          g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.vy,b.vx)+Math.PI/2);
+          g.fillStyle='hsl('+h+',100%,64%)';g.beginPath();g.moveTo(0,-r*2.2);g.lineTo(r,0);g.lineTo(0,r*1.4);g.lineTo(-r,0);g.closePath();g.fill();
+          g.fillStyle='#fff';g.beginPath();g.moveTo(0,-r*1.3);g.lineTo(r*.4,0);g.lineTo(0,r*.6);g.lineTo(-r*.4,0);g.closePath();g.fill();
+          if(t3){g.strokeStyle='hsla('+((h+60)%360)+',100%,78%,.85)';g.lineWidth=1.5*U;g.beginPath();g.arc(0,0,r*1.9,G.time*9,G.time*9+3.6);g.stroke()}
+          g.restore()}
+      }
+      else if(b.kind==='laser'){g.fillStyle='hsla('+b.hue+',100%,60%,.5)';g.fillRect(b.x-b.w,b.y-26*U,b.w*2,40*U);g.fillStyle='#e8ffff';g.fillRect(b.x-b.w/2,b.y-24*U,b.w,36*U)}
       else if(b.kind==='missile'){const a=Math.atan2(b.vy,b.vx);glow(b.x,b.y,10*U,330,.6);g.save();g.translate(b.x,b.y);g.rotate(a);g.fillStyle='#ffd0f0';g.fillRect(-7*U,-2*U,12*U,4*U);g.fillStyle='hsl(330,100%,62%)';g.fillRect(-9*U,-3*U,4*U,6*U);g.restore()}
       else if(b.kind==='wave'){glow(b.x,b.y,b.r*2.4,(270+Math.sin(b.t*8)*40+360)%360,.75);g.fillStyle='#f3e6ff';g.beginPath();g.arc(b.x,b.y,b.r*.55,0,TAU);g.fill()}
       else{const k=Math.min(2.2,.8+b.dmg*.35),bh=40+((b.hue%360)+360)%280;glow(b.x,b.y,9*U*k,bh,.45);g.fillStyle='hsl('+bh+',100%,75%)';g.fillRect(b.x-1.5*U*k,b.y-9*U,3*U*k,15*U)}
@@ -1779,7 +1798,7 @@ function hud(){
   $('mult').textContent='x'+G.mult;$('mult').classList.toggle('on',G.mult>1);
   $('lives').innerHTML='<i></i>'.repeat(Math.max(0,Math.min(5,G.lives)));$('lives').setAttribute('aria-label',G.lives+' lives');
   $('blastN').textContent=G.blast;$('blastBtn').disabled=!G.blast||G.mode!=='play';
-  {const gs=G.p.guns||{[G.p.wpn]:G.p.lv};$('wpnName').textContent=Object.keys(gs).map(w=>WPN[w].name+(gs[w]>=5?' MAX':' '+gs[w])).join(' + ')+(G.p.dmg>1?'  DMG x'+G.p.dmg.toFixed(1):'')}$('wpn').style.color='hsl('+WPN[G.p.wpn].hue+',100%,68%)';
+  {const gs=G.p.guns||{[G.p.wpn]:G.p.lv},fu=G.p.guns?fusion(G.p):null;$('wpnName').textContent=(fu?fu.name.toUpperCase()+': ':'')+Object.keys(gs).map(w=>WPN[w].name+(gs[w]>=5?' MAX':' '+gs[w])).join(' + ')+(G.p.dmg>1?'  DMG x'+G.p.dmg.toFixed(1):'')}{const fu=G.p.guns?fusion(G.p):null;$('wpn').style.color='hsl('+(fu?fu.hue:WPN[G.p.wpn].hue)+',100%,68%)'}
   $('pips').innerHTML=[1,2,3,4,5].map(k=>'<i'+(k<=G.p.lv?' class="on"':'')+'></i>').join('');
   $('boss').hidden=!boss;
   if(boss){
